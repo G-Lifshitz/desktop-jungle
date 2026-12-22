@@ -68,6 +68,34 @@ final class DesktopJungleTests: XCTestCase {
         XCTAssertTrue(grouping.assign([file("b.png", .png)], toStacks: ["Today", "Images"], groupedBy: "Date Added").isEmpty)
     }
 
+    // MARK: Opening files
+
+    func testDoubleClickHitsIconOrLabel() {
+        let frame = CGRect(x: 100, y: 100, width: 64, height: 64)
+        let icons = [IconPlacement(kind: .file, name: "a", frame: frame, anchor: nil),
+                     IconPlacement(kind: .stack, name: "s", frame: frame.offsetBy(dx: 200, dy: 0), anchor: nil)]
+        func hit(_ x: CGFloat, _ y: CGFloat) -> String? {
+            IconHitTest.file(at: CGPoint(x: x, y: y), placements: icons)
+        }
+        XCTAssertEqual(hit(130, 130), "a")
+        XCTAssertEqual(hit(130, 180), "a", "label")
+        XCTAssertNil(hit(130, 260))
+        XCTAssertNil(hit(330, 130), "opening a stack isn't opening its files")
+    }
+
+    func testOpenedFilesAreRemembered() throws {
+        let suite = "DesktopJungleTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let name = "missing.webloc"
+        DesktopScanner(defaults: defaults).recordOpened(name)
+        XCTAssertNotNil(defaults.dictionary(forKey: "openedAt")?[name] as? Date)
+        // Dropped once a scan shows the file is gone.
+        if DesktopScanner(defaults: defaults).scan() != nil {
+            XCTAssertNil(defaults.dictionary(forKey: "openedAt")?[name])
+        }
+    }
+
     // MARK: Telling files, stacks and disks apart
 
     func testIdentifyByURL() throws {

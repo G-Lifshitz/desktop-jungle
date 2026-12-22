@@ -12,19 +12,24 @@ final class DesktopChangeMonitor {
     private let folder: URL
     private let locator: AccessibilityLocator
     private let onChange: () -> Void
+    /// Called with the global, top-left origin point of a double-click on the desktop.
+    private let onDoubleClick: (CGPoint) -> Void
 
     private var folderSource: DispatchSourceFileSystemObject?
     private var mouseMonitor: Any?
+    private var doubleClickMonitor: Any?
     private var workspaceTokens: [NSObjectProtocol] = []
     private var trustToken: NSObjectProtocol?
     private var timer: Timer?
     private var observer: AXObserver?
     private var pending: [DispatchWorkItem] = []
 
-    init(folder: URL, locator: AccessibilityLocator, onChange: @escaping () -> Void) {
+    init(folder: URL, locator: AccessibilityLocator, onChange: @escaping () -> Void,
+         onDoubleClick: @escaping (CGPoint) -> Void) {
         self.folder = folder
         self.locator = locator
         self.onChange = onChange
+        self.onDoubleClick = onDoubleClick
     }
 
     deinit { stop() }
@@ -36,6 +41,14 @@ final class DesktopChangeMonitor {
 
         mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
             if Self.finderIsActive { self?.changed() }
+        }
+
+        // On press, not release: by then the opened window may cover the icon.
+        doubleClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            guard event.clickCount == 2, let mainScreen = NSScreen.screens.first else { return }
+            let p = event.locationInWindow  // screen coordinates for global events
+            guard IconHitTest.reachesDesktop(p) else { return }
+            self?.onDoubleClick(CGPoint(x: p.x, y: mainScreen.frame.height - p.y))
         }
 
         let center = NSWorkspace.shared.notificationCenter
@@ -68,6 +81,8 @@ final class DesktopChangeMonitor {
         folderSource?.cancel(); folderSource = nil
         if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
         mouseMonitor = nil
+        if let doubleClickMonitor { NSEvent.removeMonitor(doubleClickMonitor) }
+        doubleClickMonitor = nil
         workspaceTokens.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
         workspaceTokens = []
         if let trustToken { DistributedNotificationCenter.default().removeObserver(trustToken) }

@@ -39,6 +39,9 @@ Disks and servers get nothing.
   doesn't list a stack's files, so they are sorted by kind using macOS's own
   rules and translated names. When stacks are grouped by date or tag and there is
   more than one, the files can't be told apart and the stack shows "?".
+- **Age** counts from when a file was last modified, added to the Desktop or
+  opened. macOS doesn't record opening web links, so the app also notes
+  double-clicks on desktop icons, in its own preferences.
 - **Changes**: Finder sends no notification when an icon moves. The app reacts to
   desktop selection changes, mouse releases while Finder is active, folder writes
   and disks mounting, with a check every 30 seconds for anything else.

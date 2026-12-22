@@ -10,9 +10,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let scanner = DesktopScanner()
     private let finderLocator = FinderScriptLocator()
     private lazy var axLocator = AccessibilityLocator(desktopURL: scanner.desktopURL)
-    private lazy var monitor = DesktopChangeMonitor(folder: scanner.desktopURL, locator: axLocator) { [weak self] in
-        self?.refresh()
-    }
+    private lazy var monitor = DesktopChangeMonitor(
+        folder: scanner.desktopURL, locator: axLocator,
+        onChange: { [weak self] in self?.refresh() },
+        onDoubleClick: { [weak self] in self?.doubleClicked(at: $0) })
     private let stackGrouping = StackGrouping.fromSystem()
     private let locateQueue = DispatchQueue(label: "desktopjungle.locate")
     private var locating = false
@@ -110,6 +111,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if self.refreshAgain { self.refreshAgain = false; self.refresh() }
             }
         }
+    }
+
+    private func doubleClicked(at point: CGPoint) {
+        guard let name = IconHitTest.file(at: point, placements: placements), files[name] != nil else { return }
+        scanner.recordOpened(name)
+        refresh()
     }
 
     private func apply(files newFiles: [String: DesktopFile]?, placements newPlacements: [IconPlacement], error: Error?) {

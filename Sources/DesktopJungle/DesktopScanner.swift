@@ -48,6 +48,22 @@ final class DesktopScanner {
     /// every stage shows up even on a tidy desktop.
     var demoAges = false
 
+    /// When we saw each file being opened. macOS doesn't record this for web links
+    /// and some other items. Kept in our preferences, not on the files.
+    private var openedAt: [String: Date]
+    private let defaults: UserDefaults
+    private static let openedKey = "openedAt"
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        openedAt = defaults.dictionary(forKey: Self.openedKey) as? [String: Date] ?? [:]
+    }
+
+    func recordOpened(_ name: String, at date: Date = Date()) {
+        openedAt[name] = date
+        defaults.set(openedAt, forKey: Self.openedKey)
+    }
+
     private let keys: Set<URLResourceKey> = [
         .contentModificationDateKey, .addedToDirectoryDateKey, .creationDateKey, .contentTypeKey,
     ]
@@ -63,7 +79,7 @@ final class DesktopScanner {
             let name = url.lastPathComponent
             let values = try? url.resourceValues(forKeys: keys)
             let metadata = MDItemCreateWithURL(nil, url as CFURL)
-            let touched = lastTouched(values, metadata)
+            let touched = max(lastTouched(values, metadata), openedAt[name] ?? .distantPast)
             let stage = demoAges
                 ? Stage(rawValue: Int(stableHash(name) % 4))!
                 : Stage(idle: now.timeIntervalSince(touched))
@@ -73,6 +89,11 @@ final class DesktopScanner {
             result[name] = DesktopFile(
                 name: name, type: values?.contentType, isScreenshot: isScreenshot,
                 lastTouched: touched, stage: stage)
+        }
+        // Forget files that left, so a later file with the same name starts clean.
+        if openedAt.keys.contains(where: { result[$0] == nil }) {
+            openedAt = openedAt.filter { result[$0.key] != nil }
+            defaults.set(openedAt, forKey: Self.openedKey)
         }
         return result
     }
