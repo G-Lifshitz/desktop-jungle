@@ -1,11 +1,38 @@
-<img src="assets/icon.png" width="128" height="128" alt="">
+<div align="center">
+
+<img src="assets/icon.png" width="128" height="128" alt="Desktop Jungle icon: a squirrel on an overgrown folder">
 
 # Desktop Jungle
 
-A Mac menu bar app that makes neglected desktop files look overgrown: dust after
-about a week, moss after a month, full jungle after three months. Open, move or
-delete a file and it blooms and clears. Purely visual: it draws a click-through
-layer over the desktop and never changes your files.
+**The files you ignore get overgrown.**
+
+A tiny Mac menu bar app that lets nature reclaim your messy desktop.
+
+![macOS 13+](https://img.shields.io/badge/macOS-13%2B-2f9c6b) ![Swift 6](https://img.shields.io/badge/Swift-6-e0924e) [![MIT license](https://img.shields.io/badge/license-MIT-7d7596)](LICENSE)
+
+<img src="assets/demo.gif" width="640" alt="A desktop of overgrown files. A squirrel peeks out of one, then three files are deleted and burst into flowers.">
+
+</div>
+
+## What happens
+
+| Ignored for | Your file |
+|---|---|
+| 🌫️ **A week** | gathers dust |
+| 🌱 **A month** | grows moss |
+| 🌿 **Three months** | is swallowed by jungle, and a squirrel moves in |
+| 🌸 **Then you open, move or delete it** | it bursts into flowers and comes up clean |
+
+It only draws on top of the desktop. You can click straight through the plants, and
+your files are never changed.
+
+## Pick a style
+
+| | Dust → moss → jungle → bloom |
+|---|---|
+| **Botanical** | <img src="assets/style-botanical.png" width="600" alt="Botanical style"> |
+| **Paper Cut** | <img src="assets/style-paper-cut.png" width="600" alt="Paper Cut style"> |
+| **Pixel** | <img src="assets/style-pixel.png" width="600" alt="Pixel style"> |
 
 ## Install
 
@@ -18,32 +45,48 @@ cd desktop-jungle
 ./scripts/install.sh
 ```
 
-That builds the app, puts it in Applications and opens it. A 🌿 appears in the menu
-bar, and a welcome window explains the two permissions it needs:
+That builds the app, puts it in Applications and opens it. Look for 🌿 in the menu bar.
+
+A welcome window explains the two permissions it needs:
 
 - **Desktop folder**, to see how long files have been ignored.
 - **Accessibility**, to see where each icon is.
 
-It has no network code: nothing leaves your Mac.
+🔒 There is no network code in the app. Nothing leaves your Mac.
 
-### From a disk image
+<details>
+<summary><b>Sharing it as a disk image</b></summary>
+
+<br>
 
 `./scripts/make-dmg.sh` makes one that runs on Apple silicon and Intel. It isn't
 notarized by Apple, so macOS blocks it the first time it's opened on another Mac.
 To allow it, open **System Settings > Privacy & Security**, scroll down and click
 **Open Anyway**.
 
-### Uninstall
+</details>
+
+<details>
+<summary><b>Uninstalling</b></summary>
+
+<br>
 
 Turn off **Open at Login** in the 🌿 menu, quit, and move the app to the Trash.
 
-## Using it
+</details>
 
-The menu has three art styles (Botanical, Paper Cut, Pixel), a switch for the
-squirrels that live in jungle files, and an on/off switch. Disks and servers get
-nothing. **Pretend Everything Is Old** shows every stage on a tidy desktop.
+## Things to try
 
-## How it works
+- 🐿️ **Call a Squirrel** if you can't wait for one. They visit jungle files every 3 to 8 minutes.
+- 🕰️ **Pretend Everything Is Old** to see a jungle on a tidy desktop.
+- 🌸 **Preview Bloom** to make everything flower without touching a file.
+
+All of them are in the 🌿 menu.
+
+<details>
+<summary><b>How it works</b></summary>
+
+<br>
 
 - **Icon positions** come from Finder's accessibility tree, which gives exact
   frames and file URLs. Without that permission it falls back to a Finder script,
@@ -58,15 +101,19 @@ nothing. **Pretend Everything Is Old** shows every stage on a tidy desktop.
 - **Changes**: Finder sends no notification when an icon moves. The app reacts to
   desktop selection changes, mouse releases while Finder is active, folder writes
   and disks mounting, with a check every 30 seconds for anything else.
-
 - **Art** is drawn in code. `Plant` decides once per file where everything grows,
   from the file's name and its icon's outline; `PlantPainter` draws it at a given
   age and style. Finished pictures are kept, so nothing is redrawn unless a plant
   changes or something is animating.
-- **Squirrels** peek out every 3 to 8 minutes, only where the desktop is visible,
-  and not in Low Power Mode or with Reduce Motion on.
+- **Squirrels** only appear where the desktop is visible, and not in Low Power Mode
+  or with Reduce Motion on. Disks and servers get no plants.
 
-## Development
+</details>
+
+<details>
+<summary><b>Development</b></summary>
+
+<br>
 
 ```sh
 ./scripts/build-app.sh   # makes build/Desktop Jungle.app
@@ -74,22 +121,27 @@ swift test
 ./scripts/make-icon.sh   # redraws the app icon with the app's own art
 ```
 
-To log what the app sees, and speed things up for testing:
+Log what the app sees, and speed things up for testing:
 
 ```sh
 open --stdout /tmp/jungle.txt "build/Desktop Jungle.app" --args --debug -pretendOld YES -squirrelSeconds 10
 ```
 
-To get a picture of all the art without running the app:
+Get a picture of all the art without running the app:
 
 ```sh
 JUNGLE_SHEET=/tmp/sheet.png swift test --filter testContactSheet
 ```
 
-## Version one scope
+Fill the Desktop with made-up overgrown files for a screenshot or clip, then take
+them away again:
 
-Three growth stages, the bloom, three art styles, squirrels, and an on/off switch
-in the menu bar. No sounds or seasons yet.
+```sh
+swift scripts/clip-files.swift start
+swift scripts/clip-files.swift stop
+```
+
+</details>
 
 ## License
 
