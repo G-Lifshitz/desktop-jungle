@@ -1,20 +1,28 @@
 import AppKit
 
-/// One thing to draw. Frame is global, top-left origin (same as IconPlacement).
-struct OverlayItem: Equatable {
-    var frame: CGRect
-    var anchor: CGPoint?
-    /// nil means a Stack whose files we couldn't work out.
-    var stage: Stage?
-    var blooming = false
+/// The growth on one icon. Frame is global, top-left origin.
+struct PlantItem: Equatable {
+    let id: String
+    let frame: CGRect
+    let days: Int
+    let style: ArtStyle
+    let plant: Plant
+
+    static func == (a: PlantItem, b: PlantItem) -> Bool {
+        a.id == b.id && a.frame == b.frame && a.days == b.days && a.style == b.style && a.plant === b.plant
+    }
+
+    /// Icon points per art point; art is drawn for a 64-point icon.
+    var zoom: Double { frame.width / 64 }
 }
 
 /// A transparent, click-through window that sits just above the desktop icons
 /// and below every normal window. One per display.
 final class OverlayWindow: NSWindow {
-    let overlayView = OverlayView()
+    let overlayView: OverlayView
 
     init(screen: NSScreen) {
+        overlayView = OverlayView(screen: screen)
         super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         isOpaque = false
         backgroundColor = .clear
@@ -24,90 +32,134 @@ final class OverlayWindow: NSWindow {
         level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
         setFrame(screen.frame, display: false)
-        overlayView.screenFrame = screen.frame
         contentView = overlayView
     }
 }
 
+/// One layer per overgrown icon. Layers hold finished pictures, so nothing is
+/// redrawn unless a plant changes or something is being animated.
 final class OverlayView: NSView {
-    var screenFrame: CGRect = .zero
-    var showAnchors = true
-
-    var items: [OverlayItem] = [] {
-        didSet { if items != oldValue { needsDisplay = true } }
+    enum Act {
+        case bloom(squirrel: Bool)
+        case peek
+    }
+    private struct Performance {
+        let act: Act, item: PlantItem, layer: CALayer, start: CFTimeInterval, duration: TimeInterval
     }
 
-    override var isFlipped: Bool { true }
+    private let screenFrame: CGRect
+    private let mainHeight: CGFloat
+    private let pixelsPerPoint: CGFloat
+    private var layers: [String: CALayer] = [:]
+    private var performances: [Performance] = []
+    private var timer: Timer?
 
-    override func draw(_ dirtyRect: NSRect) {
-        // Global top-left coords → this view's flipped local coords.
-        let mainHeight = NSScreen.screens.first?.frame.height ?? screenFrame.height
-        let screenTop = mainHeight - screenFrame.maxY
-        func local(_ r: CGRect) -> CGRect {
-            r.offsetBy(dx: -screenFrame.minX, dy: -screenTop)
+    init(screen: NSScreen) {
+        screenFrame = screen.frame
+        mainHeight = NSScreen.screens.first?.frame.height ?? screen.frame.height
+        pixelsPerPoint = screen.backingScaleFactor
+        super.init(frame: CGRect(origin: .zero, size: screen.frame.size))
+        wantsLayer = true
+    }
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    deinit { timer?.invalidate() }
+
+    var items: [PlantItem] = [] {
+        didSet { if items != oldValue { update(from: oldValue) } }
+    }
+
+    private func update(from old: [PlantItem]) {
+        let before = Dictionary(old.map { ($0.id, $0) }) { $1 }
+        let now = Dictionary(items.map { ($0.id, $0) }) { $1 }
+        withoutAnimation {
+            for (id, layer) in layers where now[id] == nil { layer.removeFromSuperlayer(); layers[id] = nil }
+            for item in now.values where item != before[item.id] || layers[item.id] == nil {
+                let layer = layers[item.id] ?? addLayer()
+                layers[item.id] = layer
+                place(layer, item)
+                // Dragging an icon only moves its plant.
+                let was = before[item.id]
+                let sameArt = was.map { $0.plant === item.plant && $0.days == item.days && $0.style == item.style && $0.zoom == item.zoom } ?? false
+                if !sameArt || layer.contents == nil { layer.contents = isOnScreen(item) ? picture(item) : nil }
+            }
         }
+    }
 
-        for item in items {
-            let r = local(item.frame)
-            guard r.intersects(bounds) else { continue }
+    // MARK: Animation
 
-            if item.blooming {
-                fill(r, color: NSColor.systemPink.withAlphaComponent(0.7), border: .systemPink)
-                draw(text: "bloom!", in: r)
-            } else if let stage = item.stage {
-                if let color = Self.color(for: stage) {
-                    fill(r, color: color.withAlphaComponent(0.55), border: color)
-                    draw(text: stage.label, in: r)
-                } else {
-                    // Fresh: thin outline only, so alignment is visible for every icon.
-                    outline(r, color: NSColor.white.withAlphaComponent(0.6), dashed: false)
+    func play(_ act: Act, _ item: PlantItem) {
+        guard isOnScreen(item) else { return }
+        let layer: CALayer, duration: TimeInterval
+        switch act {
+        case .bloom:
+            // Its own layer: by now the icon's plant may be gone.
+            layer = addLayer(); layer.zPosition = 1
+            withoutAnimation { place(layer, item) }
+            duration = PlantPainter.bloomDuration
+            performances.removeAll { if case .peek = $0.act { return $0.item.id == item.id }; return false }
+        case .peek:
+            guard let own = layers[item.id], !performances.contains(where: { $0.item.id == item.id }) else { return }
+            layer = own
+            duration = Squirrel.peekDuration
+        }
+        performances.append(Performance(act: act, item: item, layer: layer, start: CACurrentMediaTime(), duration: duration))
+        guard timer == nil else { return }
+        let timer = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in self?.step() }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+        step()
+    }
+
+    private func step() {
+        let now = CACurrentMediaTime()
+        withoutAnimation {
+            performances.removeAll { p in
+                let t = (now - p.start) / p.duration
+                switch p.act {
+                case .bloom(let squirrel):
+                    if t >= 1 { p.layer.removeFromSuperlayer(); return true }
+                    let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                    p.layer.contents = picture(p.item, .bloom(t: t, squirrel: squirrel && !calm))
+                    return false
+                case .peek:
+                    // Stop if the plant was changed or cleared meanwhile.
+                    guard let current = items.first(where: { $0.id == p.item.id }) else { return true }
+                    let over = t >= 1 || current.plant !== p.item.plant
+                    p.layer.contents = picture(current, over ? .still : .peek(t: t))
+                    return over
                 }
-            } else {
-                outline(r, color: NSColor.systemRed.withAlphaComponent(0.8), dashed: true)
-                draw(text: "?", in: r)
-            }
-
-            if showAnchors, let a = item.anchor {
-                let p = CGPoint(x: a.x - screenFrame.minX, y: a.y - screenTop)
-                let cross = NSBezierPath()
-                cross.move(to: CGPoint(x: p.x - 6, y: p.y)); cross.line(to: CGPoint(x: p.x + 6, y: p.y))
-                cross.move(to: CGPoint(x: p.x, y: p.y - 6)); cross.line(to: CGPoint(x: p.x, y: p.y + 6))
-                cross.lineWidth = 1.5
-                NSColor.systemYellow.setStroke()
-                cross.stroke()
             }
         }
+        if performances.isEmpty { timer?.invalidate(); timer = nil }
     }
 
-    static func color(for stage: Stage) -> NSColor? {
-        switch stage {
-        case .fresh: return nil
-        case .dust: return NSColor(calibratedRed: 0.62, green: 0.56, blue: 0.45, alpha: 1)
-        case .moss: return NSColor(calibratedRed: 0.42, green: 0.68, blue: 0.28, alpha: 1)
-        case .jungle: return NSColor(calibratedRed: 0.06, green: 0.42, blue: 0.14, alpha: 1)
-        }
+    // MARK: Layers
+
+    private func picture(_ item: PlantItem, _ moment: PlantPainter.Moment = .still) -> CGImage? {
+        PlantPainter.image(item.plant, days: item.days, style: item.style, scale: item.zoom * pixelsPerPoint, moment: moment)
     }
 
-    private func fill(_ r: CGRect, color: NSColor, border: NSColor) {
-        let path = NSBezierPath(roundedRect: r, xRadius: 6, yRadius: 6)
-        color.setFill(); path.fill()
-        border.setStroke(); path.lineWidth = 1.5; path.stroke()
+    private func addLayer() -> CALayer {
+        let l = CALayer()
+        l.contentsGravity = .resize
+        layer?.addSublayer(l)
+        return l
     }
 
-    private func outline(_ r: CGRect, color: NSColor, dashed: Bool) {
-        let path = NSBezierPath(roundedRect: r.insetBy(dx: 1, dy: 1), xRadius: 6, yRadius: 6)
-        if dashed { path.setLineDash([4, 3], count: 2, phase: 0) }
-        path.lineWidth = 1.5
-        color.setStroke(); path.stroke()
+    private func artFrame(_ item: PlantItem) -> CGRect {
+        let pad = PlantPainter.padding * item.zoom
+        // Global top-left coordinates to this view's bottom-left ones.
+        return CGRect(x: item.frame.minX - screenFrame.minX,
+                      y: mainHeight - item.frame.maxY - screenFrame.minY,
+                      width: item.frame.width, height: item.frame.height).insetBy(dx: -pad, dy: -pad)
     }
 
-    private func draw(text: String, in r: CGRect) {
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 10, weight: .semibold),
-            .foregroundColor: NSColor.white,
-        ]
-        let s = NSAttributedString(string: text, attributes: attrs)
-        let size = s.size()
-        s.draw(at: CGPoint(x: r.midX - size.width / 2, y: r.minY + 3))
+    private func place(_ layer: CALayer, _ item: PlantItem) { layer.frame = artFrame(item) }
+
+    private func isOnScreen(_ item: PlantItem) -> Bool { artFrame(item).intersects(bounds) }
+
+    private func withoutAnimation(_ body: () -> Void) {
+        CATransaction.begin(); CATransaction.setDisableActions(true); body(); CATransaction.commit()
     }
 }

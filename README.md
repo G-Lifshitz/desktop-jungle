@@ -9,9 +9,6 @@ layer over the desktop and never changes your files.
 
 ## Current state
 
-It draws **plain colored squares** where the plants will go. Finding the icons
-and keeping up with them works, including with Desktop Stacks.
-
 ```sh
 ./scripts/build-app.sh
 open "build/Desktop Jungle.app"
@@ -21,14 +18,9 @@ swift test
 A 🌿 appears in the menu bar. Allow **Accessibility** and **Desktop folder**
 access when asked.
 
-| Drawn                          | Meaning                                       |
-| ------------------------------ | --------------------------------------------- |
-| white outline                  | fresh file                                    |
-| tan / light green / dark green | dust / moss / jungle                          |
-| pink "bloom!"                  | an overgrown file was opened, moved or deleted |
-| red dashed "?"                 | a Stack whose files couldn't be worked out    |
-
-Disks and servers get nothing.
+The menu has three art styles (Botanical, Paper Cut, Pixel), a switch for the
+squirrels that live in jungle files, and an on/off switch. Disks and servers get
+nothing. **Pretend Everything Is Old** shows every stage on a tidy desktop.
 
 ## How it works
 
@@ -38,7 +30,7 @@ Disks and servers get nothing.
 - **Stacks** are drawn at the stage of the most neglected file inside. Finder
   doesn't list a stack's files, so they are sorted by kind using macOS's own
   rules and translated names. When stacks are grouped by date or tag and there is
-  more than one, the files can't be told apart and the stack shows "?".
+  more than one, the files can't be told apart and nothing grows on them.
 - **Age** counts from when a file was last modified, added to the Desktop or
   opened. macOS doesn't record opening web links, so the app also notes
   double-clicks on desktop icons, in its own preferences.
@@ -46,14 +38,26 @@ Disks and servers get nothing.
   desktop selection changes, mouse releases while Finder is active, folder writes
   and disks mounting, with a check every 30 seconds for anything else.
 
-**Demo ages** in the menu fakes stages so every color appears, and **Copy debug
-info** copies what the app sees. To log it as it changes:
+- **Art** is drawn in code. `Plant` decides once per file where everything grows,
+  from the file's name and its icon's outline; `PlantPainter` draws it at a given
+  age and style. Finished pictures are kept, so nothing is redrawn unless a plant
+  changes or something is animating.
+- **Squirrels** peek out every 3 to 8 minutes, only where the desktop is visible,
+  and not in Low Power Mode or with Reduce Motion on.
+
+To log what the app sees, and speed things up for testing:
 
 ```sh
-open --stdout /tmp/jungle.txt "build/Desktop Jungle.app" --args --debug
+open --stdout /tmp/jungle.txt "build/Desktop Jungle.app" --args --debug -pretendOld YES -squirrelSeconds 10
+```
+
+To get a picture of all the art without running the app:
+
+```sh
+JUNGLE_SHEET=/tmp/sheet.png swift test --filter testContactSheet
 ```
 
 ## Version one scope
 
-Three growth stages, the bloom, and an on/off switch in the menu bar. No sounds,
-seasons or themes yet.
+Three growth stages, the bloom, three art styles, squirrels, and an on/off switch
+in the menu bar. No sounds or seasons yet.

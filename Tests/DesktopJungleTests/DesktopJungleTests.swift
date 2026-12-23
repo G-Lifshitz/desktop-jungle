@@ -15,8 +15,8 @@ final class DesktopJungleTests: XCTestCase {
 
     // MARK: Stacks
 
-    private func file(_ name: String, _ type: UTType?, screenshot: Bool = false, _ stage: Stage = .fresh) -> DesktopFile {
-        DesktopFile(name: name, type: type, isScreenshot: screenshot, lastTouched: Date(), stage: stage)
+    private func file(_ name: String, _ type: UTType?, screenshot: Bool = false) -> DesktopFile {
+        DesktopFile(name: name, type: type, isScreenshot: screenshot, lastTouched: Date(), daysIgnored: 0)
     }
 
     private func names(_ result: [String: [DesktopFile]]) -> [String: [String]] {
@@ -72,8 +72,8 @@ final class DesktopJungleTests: XCTestCase {
 
     func testDoubleClickHitsIconOrLabel() {
         let frame = CGRect(x: 100, y: 100, width: 64, height: 64)
-        let icons = [IconPlacement(kind: .file, name: "a", frame: frame, anchor: nil),
-                     IconPlacement(kind: .stack, name: "s", frame: frame.offsetBy(dx: 200, dy: 0), anchor: nil)]
+        let icons = [IconPlacement(kind: .file, name: "a", frame: frame),
+                     IconPlacement(kind: .stack, name: "s", frame: frame.offsetBy(dx: 200, dy: 0))]
         func hit(_ x: CGFloat, _ y: CGFloat) -> String? {
             IconHitTest.file(at: CGPoint(x: x, y: y), placements: icons)
         }

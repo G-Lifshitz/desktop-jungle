@@ -1,8 +1,7 @@
 import AppKit
 import ApplicationServices
 
-/// Menu bar app that marks neglected desktop files by stage. Still draws plain
-/// coloured squares; the plants come next.
+/// Menu bar app that lets neglected desktop files get overgrown.
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var windows: [OverlayWindow] = []
@@ -20,15 +19,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var refreshAgain = false
 
     private var enabled = true
-    private var showAnchors = false
+    private var style = ArtStyle(rawValue: UserDefaults.standard.string(forKey: "artStyle") ?? "") ?? .botanical
+    private var squirrelsAllowed = UserDefaults.standard.object(forKey: "squirrels") as? Bool ?? true
+    private var squirrelTimer: Timer?
+
+    private lazy var shapes = IconShapeStore { [weak self] in self?.render() }
+    private var plants: [String: Plant] = [:]
+    /// What's drawn right now, by icon.
+    private var items: [PlantItem] = []
 
     private var files: [String: DesktopFile] = [:]
     private var placements: [IconPlacement] = []
     private var stackMembers: [String: [DesktopFile]] = [:]
     private var stacksGroupedBy: String?
-    /// Last known stage+frame of every placed file, for detecting blooms.
-    private var lastSeen: [String: (stage: Stage, frame: CGRect)] = [:]
-    private var blooms: [(frame: CGRect, until: Date)] = []
+    /// The plant each placed file last had (its own or its stack's), so it can
+    /// bloom once the file is dealt with. nil means it was still loading.
+    private var lastSeen: [String: (stage: Stage, plant: PlantItem?)] = [:]
 
     private var activeSource = "none"
     private var lastError: Error?
@@ -52,8 +58,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self, selector: #selector(screensChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
 
+        // For testing: open … --args -pretendOld YES -squirrelSeconds 10
+        scanner.demoAges = UserDefaults.standard.bool(forKey: "pretendOld")
         if !AXIsProcessTrusted() { requestAccessibility() }
         monitor.start()
+        scheduleSquirrel()
     }
 
     @objc private func screensChanged() {
@@ -66,7 +75,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         windows.forEach { $0.orderOut(nil) }
         windows = NSScreen.screens.map { OverlayWindow(screen: $0) }
         for w in windows {
-            w.overlayView.showAnchors = showAnchors
             if enabled { w.orderFrontRegardless() }
         }
     }
@@ -132,9 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             files.values.filter { !placed.contains($0.name) },
             toStacks: placements.filter { $0.kind == .stack }.map(\.name),
             groupedBy: stacksGroupedBy)
-        for p in placements {
-            for file in members(of: p) { lastSeen[file.name] = (file.stage, p.frame) }
-        }
+        if let newFiles { shapes.keepOnly(Set(newFiles.keys)) }
         render()
         printState()
     }
@@ -158,32 +164,78 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func detectBlooms(newFiles: [String: DesktopFile]) {
         let handled = lastSeen.filter { name, _ in newFiles[name].map { $0.stage == .fresh } ?? true }
         for name in handled.keys { lastSeen[name] = nil }
-        bloom(handled.values.filter { $0.stage > .fresh }.map(\.frame))
+        // Several files leaving one stack are still one bloom.
+        var bloomed: Set<String> = []
+        for plant in handled.values.filter({ $0.stage > .fresh }).compactMap(\.plant) where bloomed.insert(plant.id).inserted {
+            bloom(plant)
+        }
     }
 
-    private func bloom(_ frames: [CGRect]) {
-        guard !frames.isEmpty else { return }
-        let until = Date().addingTimeInterval(1.5)
-        blooms += frames.map { ($0, until) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.render() }
+    private func bloom(_ item: PlantItem) {
+        let squirrel = squirrelsAllowed && Growth(days: item.days).hidesSquirrel
+        windows.forEach { $0.overlayView.play(.bloom(squirrel: squirrel), item) }
     }
 
     // MARK: Rendering
 
     private func render() {
-        let now = Date()
-        blooms.removeAll { $0.until < now }
-        let someFilesUnplaced = !unplacedFiles.isEmpty
-
-        var items: [OverlayItem] = placements.compactMap { p in
-            // A stack looks as bad as the most neglected file inside it.
-            let stage = members(of: p).map(\.stage).max()
-            // Disks get nothing, and neither does an expanded (empty) stack.
-            if stage == nil && !(p.kind == .stack && someFilesUnplaced) { return nil }
-            return OverlayItem(frame: p.frame, anchor: p.anchor, stage: stage)
+        items = placements.compactMap(plantItem)
+        for p in placements {
+            let item = items.first { $0.id == p.id }
+            for file in members(of: p) { lastSeen[file.name] = (file.stage, item) }
         }
-        items += blooms.map { OverlayItem(frame: $0.frame, anchor: nil, stage: nil, blooming: true) }
+        let ids = Set(placements.map(\.id))
+        plants = plants.filter { ids.contains($0.key) }
         for w in windows { w.overlayView.items = enabled ? items : [] }
+    }
+
+    /// nil when nothing grows there: a fresh file, a disk, an expanded stack, or
+    /// an icon whose outline hasn't loaded yet.
+    private func plantItem(_ p: IconPlacement) -> PlantItem? {
+        // A stack looks as bad as the most neglected file inside it.
+        guard let file = members(of: p).max(by: { $0.daysIgnored < $1.daysIgnored }), file.stage > .fresh else { return nil }
+        let shape: IconShape
+        if p.kind == .stack {
+            shape = .stack
+        } else {
+            let url = scanner.desktopURL.appendingPathComponent(file.name)
+            guard let loaded = shapes.shape(for: url, version: file.lastTouched) else { return nil }
+            shape = loaded
+        }
+        if plants[p.id]?.shape !== shape { plants[p.id] = Plant(seed: stableHash(p.name), shape: shape) }
+        return plants[p.id].map { PlantItem(id: p.id, frame: p.frame, days: file.daysIgnored, style: style, plant: $0) }
+    }
+
+    // MARK: Squirrel
+
+    /// One squirrel every few minutes, at an unpredictable moment.
+    private func scheduleSquirrel() {
+        squirrelTimer?.invalidate(); squirrelTimer = nil
+        guard enabled, squirrelsAllowed else { return }
+        let fixed = UserDefaults.standard.double(forKey: "squirrelSeconds")
+        let timer = Timer(timeInterval: fixed > 0 ? fixed : .random(in: 180...480), repeats: false) { [weak self] _ in
+            if !ProcessInfo.processInfo.isLowPowerModeEnabled { self?.showSquirrel(anywhere: false) }
+            self?.scheduleSquirrel()
+        }
+        timer.tolerance = fixed > 0 ? 0 : 30
+        RunLoop.main.add(timer, forMode: .common)
+        squirrelTimer = timer
+    }
+
+    @objc private func callSquirrel() { showSquirrel(anywhere: true) }
+
+    private var squirrelHomes: [PlantItem] { items.filter { Growth(days: $0.days).hidesSquirrel } }
+
+    private func showSquirrel(anywhere: Bool) {
+        guard enabled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              let top = NSScreen.screens.first?.frame.height else { return }
+        // Preferably where someone can see it, not behind a window.
+        let homes = squirrelHomes
+        let visible = homes.filter {
+            IconHitTest.reachesDesktop(NSPoint(x: $0.frame.midX, y: top - $0.frame.minY + 8))
+        }
+        guard let home = visible.randomElement() ?? (anywhere ? homes.randomElement() : nil) else { return }
+        windows.forEach { $0.overlayView.play(.peek, home) }
     }
 
     private var status: String {
@@ -210,11 +262,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(item("Show Jungle", #selector(toggleEnabled), state: enabled))
         menu.addItem(.separator())
-        menu.addItem(item("Demo ages (fake stages)", #selector(toggleDemo), state: scanner.demoAges))
-        menu.addItem(item("Show anchor crosshairs", #selector(toggleAnchors), state: showAnchors))
-        menu.addItem(item("Simulate bloom", #selector(simulateBloom)))
-        menu.addItem(item("Refresh now", #selector(refreshNow), key: "r"))
-        menu.addItem(item("Copy debug info", #selector(copyDebug)))
+        for s in ArtStyle.allCases {
+            let mi = item(s.title, #selector(pickStyle(_:)), state: s == style)
+            mi.representedObject = s.rawValue
+            menu.addItem(mi)
+        }
+        menu.addItem(.separator())
+        menu.addItem(item("Squirrels", #selector(toggleSquirrels), state: squirrelsAllowed))
+        let call = item("Call a Squirrel", #selector(callSquirrel))
+        if squirrelHomes.isEmpty { call.action = nil; call.toolTip = "Squirrels need a file ignored for three months" }
+        menu.addItem(call)
+        menu.addItem(.separator())
+        menu.addItem(item("Pretend Everything Is Old", #selector(toggleDemo), state: scanner.demoAges))
+        menu.addItem(item("Preview Bloom", #selector(previewBloom)))
+        menu.addItem(item("Refresh Now", #selector(refreshNow), key: "r"))
+        menu.addItem(item("Copy Debug Info", #selector(copyDebug)))
         menu.addItem(.separator())
         menu.addItem(item("Quit Desktop Jungle", #selector(quit), key: "q"))
     }
@@ -237,6 +299,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             monitor.stop()
             windows.forEach { $0.orderOut(nil) }
         }
+        scheduleSquirrel()
         render()
     }
 
@@ -251,18 +314,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refresh()
     }
 
-    @objc private func toggleAnchors() {
-        showAnchors.toggle()
-        for w in windows {
-            w.overlayView.showAnchors = showAnchors
-            w.overlayView.needsDisplay = true
-        }
-    }
-
-    @objc private func simulateBloom() {
-        bloom(placements.filter { members(of: $0).contains { $0.stage > .fresh } }.map(\.frame))
+    @objc private func pickStyle(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let picked = ArtStyle(rawValue: raw) else { return }
+        style = picked
+        UserDefaults.standard.set(raw, forKey: "artStyle")
         render()
     }
+
+    @objc private func toggleSquirrels() {
+        squirrelsAllowed.toggle()
+        UserDefaults.standard.set(squirrelsAllowed, forKey: "squirrels")
+        scheduleSquirrel()
+    }
+
+    @objc private func previewBloom() { items.forEach(bloom) }
 
     @objc private func refreshNow() { refresh() }
 
@@ -289,7 +354,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         lines.append("Icons (global top-left coords):")
         for p in placements.sorted(by: { $0.name < $1.name }) {
-            let inside = members(of: p).sorted { $0.name < $1.name }.map { "\($0.name)=\($0.stage.label)" }
+            let inside = members(of: p).sorted { $0.name < $1.name }.map { "\($0.name)=\($0.daysIgnored)d" }
             lines.append("  \(p.kind) \(p.name): \(p.frame) [\(inside.joined(separator: ", "))]")
         }
         if !unplacedFiles.isEmpty { lines.append("Not placed: \(unplacedFiles.joined(separator: ", "))") }

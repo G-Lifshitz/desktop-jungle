@@ -19,15 +19,6 @@ enum Stage: Int, Comparable, CaseIterable {
         }
     }
 
-    var label: String {
-        switch self {
-        case .fresh: return "fresh"
-        case .dust: return "dust"
-        case .moss: return "moss"
-        case .jungle: return "jungle"
-        }
-    }
-
     static func < (a: Stage, b: Stage) -> Bool { a.rawValue < b.rawValue }
 }
 
@@ -36,7 +27,9 @@ struct DesktopFile {
     let type: UTType?
     let isScreenshot: Bool
     let lastTouched: Date
-    let stage: Stage
+    let daysIgnored: Int
+
+    var stage: Stage { Stage(idle: Double(daysIgnored) * 86_400) }
 }
 
 /// Reads ~/Desktop and works out how long each item has been ignored.
@@ -44,8 +37,8 @@ struct DesktopFile {
 final class DesktopScanner {
     let desktopURL = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)[0]
 
-    /// When true, stages are assigned from a stable hash of the file name so
-    /// every stage shows up even on a tidy desktop.
+    /// When true, ages are made up from the file name so every stage shows up
+    /// even on a tidy desktop.
     var demoAges = false
 
     /// When we saw each file being opened. macOS doesn't record this for web links
@@ -80,15 +73,15 @@ final class DesktopScanner {
             let values = try? url.resourceValues(forKeys: keys)
             let metadata = MDItemCreateWithURL(nil, url as CFURL)
             let touched = max(lastTouched(values, metadata), openedAt[name] ?? .distantPast)
-            let stage = demoAges
-                ? Stage(rawValue: Int(stableHash(name) % 4))!
-                : Stage(idle: now.timeIntervalSince(touched))
+            let days = demoAges
+                ? [14, 46, 100, 130][Int(stableHash(name) % 4)]
+                : max(0, Int(now.timeIntervalSince(touched) / 86_400))
             let isScreenshot = metadata.flatMap {
                 MDItemCopyAttribute($0, "kMDItemIsScreenCapture" as CFString) as? Bool
             } ?? false
             result[name] = DesktopFile(
                 name: name, type: values?.contentType, isScreenshot: isScreenshot,
-                lastTouched: touched, stage: stage)
+                lastTouched: touched, daysIgnored: days)
         }
         // Forget files that left, so a later file with the same name starts clean.
         if openedAt.keys.contains(where: { result[$0] == nil }) {
@@ -106,7 +99,9 @@ final class DesktopScanner {
             .compactMap { $0 }.max() ?? Date()
     }
 
-    private func stableHash(_ s: String) -> UInt32 {
-        s.utf8.reduce(UInt32(5381)) { ($0 &<< 5) &+ $0 &+ UInt32($1) }
-    }
+}
+
+/// Unlike `hashValue`, the same on every launch.
+func stableHash(_ s: String) -> UInt32 {
+    s.utf8.reduce(UInt32(5381)) { ($0 &<< 5) &+ $0 &+ UInt32($1) }
 }

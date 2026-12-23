@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Desktop Jungle art preview</title>
+<style>
+  body { margin: 0; font: 14px/1.45 var(--font-sans, system-ui, sans-serif); color: var(--foreground, #222); }
+  .desk { position: relative; border-radius: var(--radius, 10px); overflow: hidden; }
+  .desk canvas { display: block; width: 100%; cursor: pointer; }
+  .desk + .bar, .bar + .desk { margin-top: 12px; }
+  section + section { margin-top: 28px; }
+  h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--border, #ccc); border-radius: 8px; overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 6px 12px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--border, #ccc); }
+  .seg button[aria-pressed=true] { background: var(--foreground, #222); color: var(--background, #fff); }
+  .plain { border: 1px solid var(--border, #ccc); border-radius: 8px; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--ring, #2a7); outline-offset: 2px; }
+  label { display: flex; align-items: center; gap: 10px; flex: 1 1 260px; }
+  input[type=range] { flex: 1; min-width: 100px; accent-color: #3f8f3a; }
+  output { min-width: 128px; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<section>
+  <h2>Three styles, enlarged. Click any icon to make it bloom.</h2>
+  <div class="desk"><canvas id="grid" aria-label="Fresh, dust, moss and jungle stages in three art styles"></canvas></div>
+</section>
+<section>
+  <h2>At real icon size</h2>
+  <div class="bar">
+    <div class="seg" id="styles" role="group" aria-label="Art style"></div>
+    <button class="plain" id="reseed">New plants</button>
+    <button class="plain" id="clear">Tidy everything</button>
+  </div>
+  <div class="desk"><canvas id="real" aria-label="A mock desktop with neglected files"></canvas></div>
+  <div class="bar"><label>Ignored for <input id="days" type="range" min="0" max="130" value="130"><output id="daysOut"></output></label></div>
+</section>
+<script>
+// ---------- helpers ----------
+const TAU = Math.PI * 2, PAD = 34, BOX = 64 + PAD * 2;   // drawing unit = 1pt, icon is 64pt
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ease = t => 1 - Math.pow(1 - clamp(t), 3);
+const back = t => { t = clamp(t); return 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2); };
+function rng(seed) { let a = seed >>> 0; return (lo = 0, hi = 1) => {
+  a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return lo + ((t ^ t >>> 14) >>> 0) / 4294967296 * (hi - lo); }; }
+const pick = (r, list) => list[Math.floor(r(0, list.length))];
+function canvas(w, h) { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; }
+const hsl = (h, s, l, a = 1) => `hsl(${h} ${s}% ${l}% / ${a})`;
+
+// ---------- stand-in file icons ----------
+function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+const ICONS = {
+  folder(g) {
+    let k = g.createLinearGradient(0, 8, 0, 56); k.addColorStop(0, '#59b4e6'); k.addColorStop(1, '#3d9bd6');
+    g.fillStyle = k; g.beginPath(); g.roundRect(3, 9, 26, 14, 4); g.fill(); rr(g, 3, 13, 58, 40, 4); g.fill();
+    k = g.createLinearGradient(0, 18, 0, 56); k.addColorStop(0, '#8fd3f7'); k.addColorStop(1, '#5ab3e8');
+    g.fillStyle = k; rr(g, 3, 19, 58, 36, 4); g.fill();
+  },
+  page(g) {
+    g.fillStyle = '#fbfbfa'; g.beginPath(); g.moveTo(12, 3); g.lineTo(39, 3); g.lineTo(52, 16); g.lineTo(52, 61); g.lineTo(12, 61); g.fill();
+    g.fillStyle = '#d9dbde'; g.beginPath(); g.moveTo(39, 3); g.lineTo(52, 16); g.lineTo(39, 16); g.fill();
+    g.fillStyle = '#b9bec5'; for (let i = 0; i < 6; i++) g.fillRect(18, 23 + i * 5.5, i % 3 == 2 ? 17 : 28, 1.8);
+  },
+  photo(g) {
+    g.fillStyle = '#fff'; rr(g, 2, 10, 60, 45, 2); g.fill();
+    const k = g.createLinearGradient(0, 12, 0, 50); k.addColorStop(0, '#f5b26b'); k.addColorStop(1, '#d9677b');
+    g.fillStyle = k; g.fillRect(5, 13, 54, 39); g.fillStyle = '#ffe9b8'; g.beginPath(); g.arc(42, 27, 6, 0, TAU); g.fill();
+    g.fillStyle = '#5b4a73'; g.beginPath(); g.moveTo(5, 52); g.lineTo(5, 40); g.lineTo(20, 27); g.lineTo(33, 41); g.lineTo(43, 34); g.lineTo(59, 46); g.lineTo(59, 52); g.fill();
+  },
+  sheet(g) {
+    g.fillStyle = '#fbfbfa'; rr(g, 10, 3, 44, 58, 3); g.fill(); g.fillStyle = '#2f9e63'; rr(g, 10, 3, 44, 13, 3); g.fill();
+    g.strokeStyle = '#c3cbc6'; g.lineWidth = 1; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(14, 23 + i * 7.5); g.lineTo(50, 23 + i * 7.5); g.stroke(); }
+    g.beginPath(); g.moveTo(28, 19); g.lineTo(28, 57); g.stroke();
+  },
+};
+// Growth follows the icon's real outline, which the app can also read.
+const topEdge = {};
+for (const k in ICONS) {
+  const c = canvas(64, 64), g = c.getContext('2d', { willReadFrequently: true }); ICONS[k](g);
+  const d = g.getImageData(0, 0, 64, 64).data;
+  topEdge[k] = Array.from({ length: 64 }, (_, x) => { for (let y = 0; y < 64; y++) if (d[(y * 64 + x) * 4 + 3] > 120) return y; return -1; });
+}
+
+// ---------- plan: everything random is decided once per file ----------
+function bez(p, t) { const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+  return [a * p[0] + b * p[2] + c * p[4] + d * p[6], a * p[1] + b * p[3] + c * p[5] + d * p[7]]; }
+function makePlan(seed, icon) {
+  const r = rng(seed * 7919 + 13), top = topEdge[icon];
+  const xs = top.map((y, x) => y >= 0 ? x : -1).filter(x => x >= 0), L = xs[0], R = xs[xs.length - 1];
+  const at = x => top[Math.round(clamp(x, L, R))];
+  const specks = Array.from({ length: 95 }, () => ({ x: r(L, R), y: 4 + 58 * Math.pow(r(), 1.5), s: r(.35, 1.15), a: r(.25, .8) }));
+  const fluff = Array.from({ length: 7 }, () => { const w = r(4, 8), x = r(L + w, R - w); return { x, y: at(x), w, h: r(1.4, 2.8) }; });
+  const moss = [];
+  for (let x = L; x <= R; x += 1.7) {               // cushion along the top edge
+    const lump = .55 + .45 * Math.sin(x * .33 + seed) * Math.sin(x * .13 + seed * 2);
+    moss.push({ x: x + r(-1, 1), y: at(x) + r(-.8, 1.6), s: 2.2 + lump * 2.6, o: r(0, .45), tone: r(), });
+    if (r() < .45) moss.push({ x: x + r(-1, 1), y: at(x) + r(3, 5 + lump * 7), s: r(1.5, 3.1), o: r(.3, .75), tone: r() });
+  }
+  for (let k = 0; k < 4; k++) {                     // patches lower down
+    const cx = k < 2 ? pick(r, [L + 3, R - 3]) : r(L + 8, R - 8), cy = k < 2 ? r(30, 52) : r(44, 54), n = Math.round(r(6, 13));
+    for (let i = 0; i < n; i++) { const a = r(0, TAU), q = Math.sqrt(r()) * 7; moss.push({ x: cx + Math.cos(a) * q, y: cy + Math.sin(a) * q * .7, s: r(1.4, 3.1), o: .35 + q / 13, tone: r() }); }
+  }
+  moss.sort((a, b) => a.y - b.y);
+  const sprouts = Array.from({ length: 5 }, () => { const x = r(L + 4, R - 4); return { x, y: at(x), h: r(4, 8), lean: r(-3, 3) }; });
+
+  const flip = r() < .5, fit = x => L - 1 + x / 64 * (R - L + 2), X = x => fit(flip ? 64 - x : x), j = n => r(-n, n), vines = [];
+  const vine = (p, w, o, gap, size, chance = 1) => {
+    if (r() > chance) return;
+    for (let i = 0; i < 8; i += 2) p[i] = X(p[i]);
+    let len = 0, prev = bez(p, 0); for (let i = 1; i <= 24; i++) { const q = bez(p, i / 24); len += Math.hypot(q[0] - prev[0], q[1] - prev[1]); prev = q; }
+    const n = Math.max(3, Math.round(len / gap)), leaves = [];
+    for (let i = 0; i < n; i++) {
+      const t = (i + .7) / n, a = bez(p, t), b = bez(p, Math.min(1, t + .02)), c = bez(p, Math.max(0, t - .02));
+      leaves.push({ t, x: a[0], y: a[1], ang: Math.atan2(b[1] - c[1], b[0] - c[0]) + (i % 2 ? 1 : -1) * r(.65, 1.25), len: size * r(.78, 1.2) * (1 - t * .35), tone: r(), kind: r() < .3 ? 1 : 0 });
+    }
+    vines.push({ p, w, o, leaves });
+  };
+  const tl = at(X(14)), tr = at(X(50));
+  vine([-3 + j(2), 67, -13, 48 + j(6), 9 + j(4), 32 + j(5), 1, tl + 1], 2, 0, 6, 11);            // up one side
+  vine([1, tl + 1, 12, tl - 11 + j(3), 34, tl + 9 + j(3), 65 + j(3), tr - 5], 1.7, .3, 6.5, 10, .85);   // over the top
+  vine([67 + j(2), 66, 74, 47 + j(6), 47 + j(5), 53 + j(4), 42 + j(5), 35 + j(4)], 1.8, .15, 6.5, 10.5, .75); // creeping across
+  vine([57, tr, 72, tr + 6, 62 + j(4), 28, 69 + j(3), 42 + j(5)], 1.2, .5, 6, 8, .7);                  // hanging
+  vine([20 + j(4), tl + 1, 15, tl + 12, 27 + j(3), tl + 17, 21 + j(4), tl + 28 + j(4)], 1.1, .55, 6, 7, .6);
+  const leaves = vines.flatMap(v => v.leaves);
+  const flowers = leaves.filter(() => r() < .62).map(l => ({ x: l.x + r(-2, 2), y: l.y + r(-2, 2), s: r(4.2, 8), hue: pick(r, [0, 1, 2, 3]), rot: r(0, TAU), d: r(0, .28), n: pick(r, [5, 5, 6]) }));
+  for (let i = 0; i < 7; i++) { const x = r(L, R); flowers.push({ x, y: r(at(x), 58), s: r(3.5, 6.5), hue: pick(r, [0, 1, 2, 3]), rot: r(0, TAU), d: r(0, .3), n: 5 }); }
+  const spot = r(8, 54), shrooms = r() < .55 ? [{ x: X(spot), h: r(11, 15), s: r(6.5, 8.5), lean: r(-2, 2) }] : [];
+  if (shrooms.length && r() < .65) shrooms.push({ x: X(spot + (spot > 32 ? -1 : 1) * r(8, 10)), h: r(6, 9), s: r(4, 5.5), lean: r(-2, 2) });
+  const petals = Array.from({ length: 26 }, () => ({ x: r(4, 60), y: r(5, 50), vx: r(-26, 26), vy: r(-30, -8), s: r(1.6, 3.2), rot: r(0, TAU), spin: r(-5, 5), hue: pick(r, [0, 1, 2, 3]) }));
+  return { L, R, at, specks, fluff, moss, sprouts, vines, flowers, petals, flip,
+    web: { x: X(63), y: Math.max(0, tr), rays: Array.from({ length: 6 }, (_, i) => i / 5 * 1.5 + .03 + r(-.05, .05)), size: r(25, 31) },
+    mushrooms: shrooms };
+}
+
+// ---------- art styles ----------
+const STYLES = [
+  { id: 'botanical', name: 'Botanical' }, { id: 'paper', name: 'Paper cut' }, { id: 'pixel', name: 'Pixel' },
+];
+const FLOWER = { botanical: [[338, 78, 74], [44, 95, 64], [268, 62, 76], [12, 84, 68]], paper: [[345, 85, 70], [42, 98, 60], [262, 55, 72], [0, 0, 98]] };
+FLOWER.pixel = FLOWER.paper;
+
+function leafPath(g, len, kind) {
+  g.beginPath(); g.moveTo(0, 0);
+  if (kind) { // ivy heart
+    g.bezierCurveTo(-len * .12, -len * .55, len * .35, -len * .62, len * .5, -len * .28); g.quadraticCurveTo(len * .72, -len * .16, len, 0);
+    g.quadraticCurveTo(len * .72, len * .16, len * .5, len * .28); g.bezierCurveTo(len * .35, len * .62, -len * .12, len * .55, 0, 0);
+  } else { g.quadraticCurveTo(len * .38, -len * .5, len, 0); g.quadraticCurveTo(len * .38, len * .5, 0, 0); }
+}
+function shadow(g, on, blur, dy, a, k) { g.shadowColor = on ? `rgb(8 20 8 / ${a})` : 'transparent'; g.shadowBlur = blur * k; g.shadowOffsetY = dy * k; }
+
+function drawLeaf(g, l, grow, st, k) {
+  if (grow <= 0) return;
+  g.save(); g.translate(l.x, l.y); g.rotate(l.ang); const s = back(grow); g.scale(s, s);
+  if (st == 'botanical') {
+    const h = 96 + l.tone * 34, base = 25 + l.tone * 13, f = g.createLinearGradient(0, 0, l.len, 0);
+    f.addColorStop(0, hsl(h + 12, 48, base - 9)); f.addColorStop(.55, hsl(h, 50, base + 3)); f.addColorStop(1, hsl(h - 16, 54, base + 15));
+    shadow(g, true, 2.2, 1.1, .5, k); g.fillStyle = f; leafPath(g, l.len, l.kind); g.fill(); shadow(g, false);
+    g.save(); g.clip(); g.fillStyle = hsl(h - 22, 65, 72, .22); g.fillRect(-l.len, Math.cos(l.ang) >= 0 ? -l.len : 0, l.len * 2.4, l.len); g.restore();
+    g.strokeStyle = hsl(h - 25, 50, 70, .6); g.lineWidth = .45; g.beginPath(); g.moveTo(.5, 0); g.lineTo(l.len * .88, 0);
+    for (const q of [.3, .5, .68]) for (const d of [-1, 1]) { g.moveTo(l.len * q, 0); g.lineTo(l.len * (q + .14), d * l.len * .15); } g.stroke();
+  } else {
+    shadow(g, st == 'paper', 1.6, 1.3, .42, k);
+    g.fillStyle = ['#1f6b45', '#2f8f4e', '#58ad4a', '#8cc84b'][Math.floor(l.tone * 4)]; leafPath(g, l.len * 1.12, l.kind); g.fill(); shadow(g, false);
+    if (st == 'paper') { g.fillStyle = 'rgb(255 255 255 / .16)'; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l.len * .42, -l.len * .5, l.len * 1.1, 0); g.fill(); }
+  }
+  g.restore();
+}
+function drawFlower(g, f, s, st, k) {
+  if (s <= 0) return; const [h, c, l] = FLOWER[st][f.hue], R = f.s * s;
+  g.save(); g.translate(f.x, f.y); g.rotate(f.rot + (1 - s) * .8); shadow(g, st != 'pixel', 2, 1, .35, k);
+  for (let i = 0; i < f.n; i++) {
+    g.save(); g.rotate(i / f.n * TAU);
+    if (st == 'botanical') { const p = g.createLinearGradient(0, 0, R, 0); p.addColorStop(0, hsl(h, c, l - 24)); p.addColorStop(.5, hsl(h, c, l)); p.addColorStop(1, hsl(h, c, Math.min(96, l + 15))); g.fillStyle = p; }
+    else g.fillStyle = hsl(h, c, l);
+    g.beginPath(); g.ellipse(R * .55, 0, R * .5, R * .34, 0, 0, TAU); g.fill(); g.restore(); shadow(g, false);
+  }
+  g.fillStyle = f.hue == 1 ? '#a8551c' : '#ffd34d'; g.beginPath(); g.arc(0, 0, R * .24, 0, TAU); g.fill(); g.restore();
+}
+
+const fading = bloom => bloom == null ? 1 : 1 - clamp((bloom - .52) / .3);
+// Grime is a see-through layer cut to the icon's shape. The icon itself is never altered.
+function grime(icon, plan, days, st, k, bloom) {
+  const dust = clamp((days - 5) / 9), wild = clamp((days - 72) / 40), bot = st == 'botanical';
+  const c = canvas(64 * k, 64 * k), i = c.getContext('2d'); i.scale(k, k); if (dust <= 0) return c;
+  i.globalAlpha = fading(bloom);
+  if (bot) { const f = i.createLinearGradient(0, 0, 0, 64); f.addColorStop(0, `rgb(190 174 146 / ${.82 * dust})`); f.addColorStop(.5, `rgb(150 136 112 / ${.5 * dust})`); f.addColorStop(1, `rgb(112 100 80 / ${.42 * dust})`); i.fillStyle = f; }
+  else i.fillStyle = `rgb(168 152 126 / ${.55 * dust})`;
+  i.fillRect(0, 0, 64, 64);
+  for (const s of plan.specks) { i.fillStyle = `rgb(${s.a > .5 ? '238 228 208' : '92 80 62'} / ${s.a * dust * .75})`; i.beginPath(); i.arc(s.x, s.y, st == 'pixel' ? 1.1 : s.s, 0, TAU); i.fill(); }
+  if (wild > 0 && bot) { i.fillStyle = `rgb(14 34 16 / ${.3 * wild})`; i.fillRect(0, 0, 64, 64); }
+  const m = canvas(64 * k, 64 * k), mg = m.getContext('2d'); mg.scale(k, k); ICONS[icon](mg);
+  i.globalAlpha = 1; i.globalCompositeOperation = 'destination-in'; i.drawImage(m, 0, 0, 64, 64); return c;
+}
+function growth(g, plan, days, st, k, bloom) {
+  const dust = clamp((days - 5) / 9), moss = clamp((days - 22) / 22), wild = clamp((days - 72) / 40);
+  const fade = fading(bloom), bot = st == 'botanical';
+  if (fade <= 0) return paintBloom(g, plan, st, k, bloom, wild);
+  g.globalAlpha = fade;
+
+  if (dust > 0) for (const f of plan.fluff) {        // dust settled on top
+    g.fillStyle = bot ? `rgb(205 192 168 / ${.85 * dust})` : '#c9b997'; g.beginPath(); g.ellipse(f.x, f.y + .3, f.w * dust * .8, f.h * dust * .7, 0, Math.PI, TAU); g.fill();
+  }
+  if (wild > 0) {                                    // cobweb in a corner
+    const w = plan.web, a = clamp(wild * 1.6), dir = plan.flip ? 1 : -1, base = Math.PI / 2, S = w.size;
+    const pt = (i, q) => { const t = base - dir * w.rays[i]; return [w.x + Math.cos(t) * S * q, w.y + Math.sin(t) * S * q]; };
+    g.strokeStyle = `rgb(255 255 255 / ${(bot ? .72 : .9) * a})`; g.lineWidth = st == 'pixel' ? 1 : bot ? .5 : .8; g.beginPath();
+    for (let i = 0; i < 6; i++) { g.moveTo(w.x, w.y); g.lineTo(...pt(i, 1)); }
+    for (const q of (st == 'pixel' ? [.5, .9] : [.24, .42, .62, .84])) for (let i = 0; i < 5; i++) { const A = pt(i, q), B = pt(i + 1, q), M = pt(i, q * .8), N = pt(i + 1, q * .8); g.moveTo(...A); g.quadraticCurveTo((M[0] + N[0]) / 2, (M[1] + N[1]) / 2, ...B); }
+    g.stroke();
+  }
+  if (moss > 0) {
+    const blob = (m, grow, dx, dy, s, col) => { g.fillStyle = col; g.beginPath(); g.arc(m.x + dx, m.y + dy, m.s * grow * s, 0, TAU); g.fill(); };
+    const live = plan.moss.map(m => [m, ease((moss * 1.45 - m.o) / .55)]).filter(q => q[1] > 0);
+    if (st == 'paper') shadow(g, true, 1.4, 1, .4, k);
+    for (const [m, q] of live) blob(m, q, 0, bot ? .9 : 0, bot ? 1.12 : 1.15, bot ? hsl(98, 45, 15) : '#2c6e3f');
+    shadow(g, false);
+    if (bot) for (const [m, q] of live) {
+      blob(m, q, 0, 0, 1, hsl(82 + m.tone * 26, 48, 25 + m.tone * 9));
+      const n = 7; g.lineWidth = .5; g.strokeStyle = hsl(74 + m.tone * 20, 58, 44 + m.tone * 14, .9); g.beginPath();   // fuzzy tips
+      for (let i = 0; i < n; i++) { const a = Math.PI * (1.02 + i / (n - 1) * .96) + m.tone, s = m.s * q; g.moveTo(m.x + Math.cos(a) * s * .35, m.y + Math.sin(a) * s * .35); g.lineTo(m.x + Math.cos(a) * s * 1.12, m.y + Math.sin(a) * s * 1.12); } g.stroke();
+    } else { for (const [m, q] of live) blob(m, q, 0, -.7, .85, '#5fa845'); for (const [m, q] of live) if (m.tone > .55) blob(m, q, -.4, -1.4, .42, '#a5d057'); }
+    for (const s of plan.sprouts) { const q = ease(moss * 2 - 1); if (q <= 0) continue;
+      g.strokeStyle = bot ? hsl(80, 50, 46) : '#8cc84b'; g.lineWidth = st == 'pixel' ? 1.4 : .7; g.beginPath(); g.moveTo(s.x, s.y); g.quadraticCurveTo(s.x, s.y - s.h * q * .6, s.x + s.lean * q, s.y - s.h * q); g.stroke();
+      if (st != 'pixel') { g.fillStyle = bot ? hsl(38, 60, 52) : '#e8b04a'; g.beginPath(); g.ellipse(s.x + s.lean * q, s.y - s.h * q, .8, 1.3, 0, 0, TAU); g.fill(); } }
+  }
+  if (wild > 0) {
+    for (const m of plan.mushrooms) { const q = back((wild - .45) / .4); if (q <= 0 || wild < .45) continue;
+      g.save(); g.translate(m.x, 64); g.scale(q, q); shadow(g, st != 'pixel', 2, 1, .4, k);
+      const cap = g.createRadialGradient(-m.s * .3, -m.h - m.s * .5, 0, 0, -m.h, m.s * 1.2); cap.addColorStop(0, '#f2694b'); cap.addColorStop(1, '#a81f1c');
+      g.fillStyle = bot ? '#e9dcc0' : '#f4ead2'; g.beginPath(); g.moveTo(-m.s * .3, 1); g.quadraticCurveTo(-m.s * .12, -m.h * .5, -m.s * .22 + m.lean * .3, -m.h); g.lineTo(m.s * .22 + m.lean * .3, -m.h); g.quadraticCurveTo(m.s * .14, -m.h * .5, m.s * .32, 1); g.fill();
+      g.translate(m.lean * .3, 0); g.fillStyle = bot ? cap : '#dc3f36'; g.beginPath(); g.moveTo(-m.s, -m.h + 1); g.bezierCurveTo(-m.s, -m.h - m.s * 1.25, m.s, -m.h - m.s * 1.25, m.s, -m.h + 1); g.quadraticCurveTo(0, -m.h + 3, -m.s, -m.h + 1); g.fill(); shadow(g, false);
+      g.fillStyle = '#fff6e6'; for (const [x, y, s] of [[-.45, -.32, .17], [.12, -.62, .2], [.55, -.2, .14]]) { g.beginPath(); g.ellipse(x * m.s, -m.h + y * m.s, s * m.s, s * m.s * .8, 0, 0, TAU); g.fill(); }
+      g.restore(); }
+    for (const v of plan.vines) {
+      const q = ease((wild * 1.5 - v.o) / .95); if (q <= 0) continue; const n = 26; let prev = bez(v.p, 0);
+      g.lineCap = 'round'; shadow(g, bot || st == 'paper', 1.8, 1.2, .45, k);
+      g.strokeStyle = bot ? hsl(74, 34, 20) : '#1d5a3a'; g.lineWidth = v.w * (st == 'pixel' ? 1.1 : 1); g.beginPath(); g.moveTo(...prev);
+      for (let i = 1; i <= n; i++) g.lineTo(...bez(v.p, i / n * q)); g.stroke(); shadow(g, false);
+      if (bot) { g.save(); g.translate(-.3, -.35); g.strokeStyle = hsl(78, 38, 42, .8); g.lineWidth = v.w * .35; g.stroke(); g.restore(); }
+      for (const l of v.leaves) drawLeaf(g, l, clamp((q - l.t) * 5 + (q >= 1 ? 1 : 0)), st, k);
+    }
+  }
+  paintBloom(g, plan, st, k, bloom, wild);
+}
+function paintBloom(g, plan, st, k, t, wild) {
+  if (t == null) return; const out = 1 - clamp((t - .62) / .25), few = wild > .2 ? 1 : .55;
+  plan.flowers.slice(-Math.ceil(plan.flowers.length * few)).forEach(f => { g.globalAlpha = out; drawFlower(g, f, back((t - f.d) / .2) * (.6 + .4 * out) * (t > f.d ? 1 : 0), st, k); });
+  const q = clamp((t - .42) / .58); if (q > 0) for (const p of plan.petals) {
+    const [h, c, l] = FLOWER[st][p.hue]; g.globalAlpha = 1 - Math.pow(q, 3); g.save();
+    g.translate(p.x + p.vx * q, p.y + p.vy * q + 58 * q * q); g.rotate(p.rot + p.spin * q); g.fillStyle = hsl(h, c, l); g.beginPath(); g.ellipse(0, 0, p.s, p.s * .55, 0, 0, TAU); g.fill(); g.restore(); }
+  g.globalAlpha = 1;
+}
+
+// Pixel art: paint small, then snap edges and colours to a fixed palette.
+const PALETTE = ['#173d2b', '#1f6b45', '#2f8f4e', '#5fa845', '#8cc84b', '#c4e06a', '#a81f1c', '#dc3f36', '#fff6e6', '#ffffff', '#f4ead2', '#c9b997', '#a8987e', '#6e6250', '#3d9bd6', '#5ab3e8', '#8fd3f7', '#6f9fae', '#f0759c', '#ffc933', '#a58be0', '#e8a04a', '#d9677b', '#5b4a73', '#b9bec5', '#2f9e63', '#8d9a93']
+  .map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+const PX = 2, snapCache = new Map();
+function snap(r, g, b) { const key = (r >> 3) << 10 | (g >> 3) << 5 | b >> 3; let v = snapCache.get(key); if (v) return v; let best = 1e9;
+  for (const p of PALETTE) { const d = 2 * (p[0] - r) ** 2 + 4 * (p[1] - g) ** 2 + 3 * (p[2] - b) ** 2; if (d < best) best = d, v = p; } snapCache.set(key, v); return v; }
+function sprite(item, st, k) {
+  const pixel = st == 'pixel', out = canvas(BOX * k, BOX * k), o = out.getContext('2d'); o.scale(k, k); o.translate(PAD, PAD);
+  shadow(o, true, 2.5, 1.2, .35, k); const icon = canvas(64 * k, 64 * k), ig = icon.getContext('2d'); ig.scale(k, k); ICONS[item.icon](ig); o.drawImage(icon, 0, 0, 64, 64); shadow(o, false);
+  o.imageSmoothingEnabled = !pixel;
+  o.drawImage(grime(item.icon, item.plan, item.days, st, pixel ? 1 / PX : k, item.bloom), 0, 0, 64, 64);
+  if (!pixel) { growth(o, item.plan, item.days, st, k, item.bloom); return out; }
+  const c = canvas(BOX / PX, BOX / PX), g = c.getContext('2d', { willReadFrequently: true });
+  g.scale(1 / PX, 1 / PX); g.translate(PAD, PAD); growth(g, item.plan, item.days, st, 1 / PX, item.bloom);
+  const W = c.width, H = c.height, im = g.getImageData(0, 0, W, H), d = im.data, solid = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) { const o = i * 4; solid[i] = d[o + 3] > 105; if (solid[i]) { const p = snap(d[o], d[o + 1], d[o + 2]); d[o] = p[0]; d[o + 1] = p[1]; d[o + 2] = p[2]; d[o + 3] = 255; } else d[o + 3] = 0; }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (solid[i]) continue;    // dark outline
+    if ((x && solid[i - 1]) || (x < W - 1 && solid[i + 1]) || (y && solid[i - W]) || (y < H - 1 && solid[i + W])) { const o = i * 4; d[o] = 20; d[o + 1] = 32; d[o + 2] = 28; d[o + 3] = 215; } }
+  g.putImageData(im, 0, 0); o.drawImage(c, -PAD, -PAD, BOX, BOX); return out;
+}
+
+// ---------- scenes ----------
+function wallpaper(g, w, h) {
+  const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#3f5f86'); s.addColorStop(.55, '#a48fa6'); s.addColorStop(1, '#e2ab92'); g.fillStyle = s; g.fillRect(0, 0, w, h);
+  [['#7d7596', .62, 26, .009], ['#565a7c', .76, 20, .013], ['#373f5c', .89, 14, .017]].forEach(([c, y, a, f], i) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, h);
+    for (let x = 0; x <= w + 6; x += 6) g.lineTo(x, h * y + Math.sin(x * f + i * 2) * a + Math.sin(x * f * 2.7 + i) * a * .35); g.lineTo(w, h); g.fill(); });
+}
+function label(g, text, x, y, size) { g.font = `600 ${size}px -apple-system, system-ui, sans-serif`; g.textAlign = 'center'; g.shadowColor = 'rgb(0 0 0 / .75)'; g.shadowBlur = 5; g.shadowOffsetY = 1; g.fillStyle = '#fff'; g.fillText(text, x, y); g.shadowColor = 'transparent'; }
+class Scene {
+  constructor(el, layout) { this.el = el; this.g = el.getContext('2d'); this.layout = layout; this.items = [];
+    new ResizeObserver(() => this.resize()).observe(el.parentNode);
+    el.addEventListener('click', e => { const b = el.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+      const hit = this.items.find(i => Math.abs(x - i.x - i.size / 2) < i.size * .7 && Math.abs(y - i.y - i.size / 2) < i.size * .75); if (hit) this.bloom([hit]); }); }
+  resize() { const w = this.el.parentNode.clientWidth; if (!w || w == this.w) return; this.w = w; this.rebuild(); }
+  rebuild() { const w = this.w; if (!w) return; this.dpr = Math.min(3, Math.max(2, devicePixelRatio || 1)); this.h = this.layout(this, w);
+    this.el.width = w * this.dpr; this.el.height = this.h * this.dpr; this.el.style.height = this.h + 'px';
+    this.bg = canvas(w * this.dpr, this.h * this.dpr); const b = this.bg.getContext('2d'); b.scale(this.dpr, this.dpr); wallpaper(b, w, this.h); this.draw(); }
+  draw() { const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.bg, 0, 0); g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (this.extra) this.extra(g);
+    for (const i of this.items) { const u = i.size / 64; if (i.name) label(g, i.name, i.x + i.size / 2, i.y + i.size + (i.size > 70 ? 24 : 17), i.size > 70 ? 13 : 12); 
+      const key = [i.days, i.bloom, i.style, i.size, this.dpr].join(); if (key != i.key) { i.sprite = sprite(i, i.style, u * this.dpr); i.key = key; }
+      g.drawImage(i.sprite, i.x - PAD * u, i.y - PAD * u, BOX * u, BOX * u); } }
+  bloom(list) { list = list.filter(i => i.bloom == null && i.days > 5); if (!list.length) return; const t0 = performance.now(), T = 2300;
+    const step = now => { let live = false; list.forEach((i, n) => { const t = (now - t0 - n * 130) / T; if (i.done) return; if (t >= 1) { i.done = true; i.bloom = null; i.was = i.days; i.days = 0; } else { live = true; if (t >= 0) i.bloom = t; } });
+      this.draw(); if (live) requestAnimationFrame(step); else { list.forEach(i => i.done = false); if (this.regrow) setTimeout(() => this.regrowItems(list), 900); } }; requestAnimationFrame(step); }
+  regrowItems(list) { const t0 = performance.now(); const step = now => { const t = clamp((now - t0) / 1600); for (const i of list) i.days = i.was * t; this.draw(); if (t < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+}
+const STAGES = [['Fresh', 0], ['Dust, 1 week', 14], ['Moss, 1 month', 46], ['Jungle, 3 months', 130]];
+const grid = new Scene(document.getElementById('grid'), (s, w) => {
+  const narrow = w < 560, cols = narrow ? 2 : 4, col = w / cols, size = Math.min(110, col * .56), rowH = size * 1.95, items = []; s.heads = [];
+  let y = 0; STYLES.forEach((st, r) => { s.heads.push([st.name, y + 28]); y += 34;
+    STAGES.forEach(([name, days], c) => { const X = c % cols, Y = Math.floor(c / cols), old = s.items[r * 4 + c];
+      items.push({ x: col * (X + .5) - size / 2, y: y + Y * rowH + size * .42, size, name, days: old ? old.days : days, was: days, icon: 'folder', style: st.id, bloom: null, plan: makePlan(4, 'folder') }); });
+    y += rowH * (4 / cols); }); s.items = items; return y + 6; });
+grid.regrow = true;
+grid.extra = g => { for (const [t, y] of grid.heads) { g.textAlign = 'left'; g.font = '700 17px -apple-system, system-ui, sans-serif'; g.shadowColor = 'rgb(0 0 0 / .6)'; g.shadowBlur = 5; g.fillStyle = '#fff'; g.fillText(t, 18, y); g.shadowColor = 'transparent'; } };
+
+const FILES = [['taxes 2023', 'folder', 1], ['final_v7', 'page', .82], ['beach', 'photo', 1], ['budget', 'sheet', .5], ['Projects', 'folder', .3], ['notes', 'page', 1], ['new folder 2', 'folder', .92], ['invoice', 'page', .12], ['IMG_0412', 'photo', .4], ['old stuff', 'folder', 1], ['todo', 'sheet', .95], ['scan', 'photo', .02]];
+let seed = 1, style = 'botanical'; const slider = document.getElementById('days'), out = document.getElementById('daysOut');
+const real = new Scene(document.getElementById('real'), (s, w) => {
+  const cols = clamp(Math.floor(w / 116), 2, 6), n = Math.min(12, cols * (cols < 4 ? 3 : 2)), col = w / cols, rowH = 128;
+  s.items = FILES.slice(0, n).map(([name, icon, f], i) => ({ name, icon, f, size: 64, style, bloom: null, days: f * slider.value, x: Math.round(col * (i % cols + .5) - 32), y: 34 + Math.floor(i / cols) * rowH, plan: makePlan(seed * 31 + i * 5, icon) }));
+  return 34 + Math.ceil(n / cols) * rowH; });
+function setDays() { const d = +slider.value; out.textContent = `up to ${d} days`; for (const i of real.items) i.days = i.f * d; real.draw(); }
+slider.oninput = () => real.w && setDays();
+document.getElementById('reseed').onclick = () => { seed++; real.rebuild(); };
+document.getElementById('clear').onclick = () => real.bloom(real.items);
+const seg = document.getElementById('styles');
+for (const st of STYLES) { const b = document.createElement('button'); b.textContent = st.name; b.setAttribute('aria-pressed', st.id == style); seg.append(b);
+  b.onclick = () => { style = st.id; for (const x of seg.children) x.setAttribute('aria-pressed', x == b); for (const i of real.items) i.style = style; real.draw(); }; }
+grid.resize(); real.resize(); setDays();
+if (window.BLOOM_AT) { grid.items.forEach(i => { if (i.days) i.bloom = window.BLOOM_AT; }); grid.draw(); }
+</script>
+</body>
+</html>

@@ -19,7 +19,7 @@ final class DesktopChangeMonitor {
     private var mouseMonitor: Any?
     private var doubleClickMonitor: Any?
     private var workspaceTokens: [NSObjectProtocol] = []
-    private var trustToken: NSObjectProtocol?
+    private var systemTokens: [NSObjectProtocol] = []
     private var timer: Timer?
     private var observer: AXObserver?
     private var pending: [DispatchWorkItem] = []
@@ -64,10 +64,13 @@ final class DesktopChangeMonitor {
             self?.observer = nil  // belonged to the old Finder process
             self?.changed()
         })
-        // Sent when Accessibility permissions change.
-        trustToken = DistributedNotificationCenter.default().addObserver(
-            forName: Notification.Name("com.apple.accessibility.api"), object: nil, queue: .main
-        ) { [weak self] _ in self?.changed() }
+        // Accessibility permissions changed, or the screen was unlocked (Finder
+        // reports no icons while it's locked).
+        systemTokens = ["com.apple.accessibility.api", "com.apple.screenIsUnlocked"].map { name in
+            DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name(name), object: nil, queue: .main
+            ) { [weak self] _ in self?.changed() }
+        }
 
         let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in self?.fire() }
         timer.tolerance = 10
@@ -85,8 +88,8 @@ final class DesktopChangeMonitor {
         doubleClickMonitor = nil
         workspaceTokens.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
         workspaceTokens = []
-        if let trustToken { DistributedNotificationCenter.default().removeObserver(trustToken) }
-        trustToken = nil
+        systemTokens.forEach(DistributedNotificationCenter.default().removeObserver)
+        systemTokens = []
         timer?.invalidate(); timer = nil
         detachObserver()
     }

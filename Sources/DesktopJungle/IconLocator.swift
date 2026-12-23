@@ -17,9 +17,9 @@ struct IconPlacement: Equatable {
     let kind: Kind
     let name: String
     let frame: CGRect
-    /// The raw point the source reported, drawn as a crosshair so we can see
-    /// what it actually refers to (icon centre? top-left?).
-    let anchor: CGPoint?
+
+    /// A stack and a folder can have the same name.
+    var id: String { "\(kind)/\(name)" }
 }
 
 enum LocatorError: LocalizedError {
@@ -118,7 +118,7 @@ final class FinderScriptLocator: IconLocator {
             let frame = CGRect(x: anchor.x - size / 2, y: anchor.y - size / 2, width: size, height: size)
             // Disks are in this list too; they drop out later because no file has
             // their name.
-            result.append(IconPlacement(kind: .file, name: name, frame: frame, anchor: anchor))
+            result.append(IconPlacement(kind: .file, name: name, frame: frame))
         }
         return result
     }
@@ -169,7 +169,7 @@ final class AccessibilityLocator: IconLocator {
            let title = string(of: el, kAXTitleAttribute), !title.isEmpty,
            let origin = point(of: el), let size = size(of: el) {
             let (kind, name) = identify(url: url(of: el), title: title)
-            out.append(IconPlacement(kind: kind, name: name, frame: CGRect(origin: origin, size: size), anchor: nil))
+            out.append(IconPlacement(kind: kind, name: name, frame: CGRect(origin: origin, size: size)))
             return
         }
         guard depth < 5 else { return }
