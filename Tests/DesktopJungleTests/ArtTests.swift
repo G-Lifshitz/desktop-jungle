@@ -114,6 +114,32 @@ final class ArtTests: XCTestCase {
         try NSBitmapImageRep(cgImage: ctx.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
     }
 
+    /// Set JUNGLE_ICON to a path to draw the app icon (see scripts/make-icon.sh).
+    func testAppIcon() throws {
+        guard let path = ProcessInfo.processInfo.environment["JUNGLE_ICON"] else { throw XCTSkip("no JUNGLE_ICON") }
+        func folder(_ b: Brush) {
+            let back = CGMutablePath()
+            back.addRoundedRect(in: CGRect(x: 3, y: 11, width: 28, height: 20), cornerWidth: 4, cornerHeight: 4)
+            back.addRoundedRect(in: CGRect(x: 3, y: 16, width: 58, height: 38), cornerWidth: 4, cornerHeight: 4)
+            b.fill(back, .hex(0x2F86C4))
+            let front = CGPath(roundedRect: CGRect(x: 3, y: 21, width: 58, height: 34), cornerWidth: 4, cornerHeight: 4, transform: nil)
+            b.fill(front, [(0, .hex(0x8AD4F7)), (1, .hex(0x4AA6DE))], from: pt(0, 21), to: pt(0, 55))
+        }
+        let small = try XCTUnwrap(Brush(size: 64, scale: 2)); folder(small)
+        let plant = Plant(seed: 44, shape: try XCTUnwrap(IconShape(try XCTUnwrap(small.image))))
+
+        // Apple's grid: an 824 tile centred on 1024.
+        let icon = try XCTUnwrap(Brush(size: 1024, scale: 1)), zoom = 7.6
+        let tile = CGPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824), cornerWidth: 185, cornerHeight: 185, transform: nil)
+        icon.shadow(true, blur: 24, drop: 10, alpha: 0.35); icon.fill(tile, .hex(0x1F6B4A)); icon.shadow(false)
+        icon.fill(tile, [(0, .hex(0xBFEBC4)), (1, .hex(0x2F9C6B))], from: pt(0, 100), to: pt(0, 924))
+        let x = 512 - 32 * zoom, y = 330.0
+        icon.isolated { icon.ctx.translateBy(x: x, y: y); icon.ctx.scaleBy(x: zoom, y: zoom); folder(icon) }
+        let art = try XCTUnwrap(PlantPainter.image(plant, days: 150, style: .paper, scale: zoom, moment: .peek(t: 0.3)))
+        icon.draw(art, x: x - PlantPainter.padding * zoom, y: y - PlantPainter.padding * zoom, size: PlantPainter.box * zoom)
+        try NSBitmapImageRep(cgImage: XCTUnwrap(icon.image)).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
+    }
+
     /// Set JUNGLE_DESKTOP to a path to see this Mac's own desktop files, laid out
     /// in a grid, drawn through the real overlay.
     func testDesktopPicture() throws {

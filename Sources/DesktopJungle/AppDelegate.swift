@@ -18,6 +18,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var locating = false
     private var refreshAgain = false
 
+    private static let setupKey = "setupDone"
+    private var started = false
+    private var welcome: WelcomeWindow?
+
     private var enabled = true
     private var style = ArtStyle(rawValue: UserDefaults.standard.string(forKey: "artStyle") ?? "") ?? .botanical
     private var squirrelsAllowed = UserDefaults.standard.object(forKey: "squirrels") as? Bool ?? true
@@ -60,9 +64,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // For testing: open … --args -pretendOld YES -squirrelSeconds 10
         scanner.demoAges = UserDefaults.standard.bool(forKey: "pretendOld")
-        if !AXIsProcessTrusted() { requestAccessibility() }
-        monitor.start()
+        if AXIsProcessTrusted() || UserDefaults.standard.bool(forKey: Self.setupKey) { start() }
+        if !UserDefaults.standard.bool(forKey: Self.setupKey) { showWelcome() }
+    }
+
+    /// Opening the app again is how people look for a menu bar app they've lost.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        showWelcome()
+        return false
+    }
+
+    /// Begins watching the desktop. macOS may ask for permission here, so on a first
+    /// launch it waits until the welcome window has explained why.
+    private func start() {
+        guard !started else { return }
+        started = true
+        if enabled { monitor.start() }
         scheduleSquirrel()
+    }
+
+    @objc private func showWelcome() {
+        if welcome == nil {
+            let model = WelcomeModel(
+                folder: scanner.desktopURL,
+                onAccessChange: { [weak self] in
+                    guard let self else { return }
+                    // Watching has to begin again to use a permission it didn't have.
+                    if self.started, self.enabled { self.monitor.start() } else { self.start() }
+                },
+                onPreview: { [weak self] in self?.setDemo($0) })
+            welcome = WelcomeWindow(model: model) { [weak self] in
+                guard let self else { return }
+                self.welcome = nil
+                UserDefaults.standard.set(true, forKey: Self.setupKey)
+                if model.preview { self.setDemo(false) }
+                self.start()
+                self.refresh()
+            }
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        welcome?.makeKeyAndOrderFront(nil)
     }
 
     @objc private func screensChanged() {
@@ -82,7 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: Data
 
     private func refresh() {
-        guard enabled else { return }
+        guard enabled, started else { return }
         // Don't drop a change that arrives while a check is running.
         guard !locating else { refreshAgain = true; return }
 
@@ -92,11 +133,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let locator: IconLocator
         if AXIsProcessTrusted() {
             locator = axLocator
-        } else if stacksGroupedBy == nil {
+        } else if stacksGroupedBy == nil && welcome == nil {
             locator = finderLocator
         } else {
             // The Finder script's positions are wrong while Stacks are on, so
-            // draw nothing rather than plants in the wrong places.
+            // draw nothing rather than plants in the wrong places. And during setup,
+            // the script would make macOS ask for a permission that isn't needed.
             activeSource = "none"
             apply(files: newFiles, placements: [], error: LocatorError.notTrusted)
             return
@@ -211,7 +253,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// One squirrel every few minutes, at an unpredictable moment.
     private func scheduleSquirrel() {
         squirrelTimer?.invalidate(); squirrelTimer = nil
-        guard enabled, squirrelsAllowed else { return }
+        guard enabled, started, squirrelsAllowed else { return }
         let fixed = UserDefaults.standard.double(forKey: "squirrelSeconds")
         let timer = Timer(timeInterval: fixed > 0 ? fixed : .random(in: 180...480), repeats: false) { [weak self] _ in
             if !ProcessInfo.processInfo.isLowPowerModeEnabled { self?.showSquirrel(anywhere: false) }
@@ -257,7 +299,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusLine.isEnabled = false
         menu.addItem(statusLine)
         if !AXIsProcessTrusted() {
-            menu.addItem(item("Grant Accessibility…", #selector(requestAccessibility)))
+            menu.addItem(item("Finish Setting Up…", #selector(showWelcome)))
         }
         menu.addItem(.separator())
         menu.addItem(item("Show Jungle", #selector(toggleEnabled), state: enabled))
@@ -278,6 +320,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Refresh Now", #selector(refreshNow), key: "r"))
         menu.addItem(item("Copy Debug Info", #selector(copyDebug)))
         menu.addItem(.separator())
+        let login = item("Open at Login", #selector(toggleLogin), state: LoginItem.isOn)
+        if !LoginItem.isInstalled && !LoginItem.isOn {
+            login.action = nil
+            login.toolTip = "Move Desktop Jungle to your Applications folder first"
+        }
+        menu.addItem(login)
+        menu.addItem(item("Welcome Window…", #selector(showWelcome)))
         menu.addItem(item("Quit Desktop Jungle", #selector(quit), key: "q"))
     }
 
@@ -294,7 +343,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // Whatever happened while hidden shouldn't bloom now.
             lastSeen = [:]
             windows.forEach { $0.orderFrontRegardless() }
-            monitor.start()
+            if started { monitor.start() }
         } else {
             monitor.stop()
             windows.forEach { $0.orderOut(nil) }
@@ -303,13 +352,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         render()
     }
 
-    @objc private func requestAccessibility() {
-        let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(opts)
-    }
+    @objc private func toggleLogin() { LoginItem.set(!LoginItem.isOn) }
 
-    @objc private func toggleDemo() {
-        scanner.demoAges.toggle()
+    @objc private func toggleDemo() { setDemo(!scanner.demoAges) }
+
+    private func setDemo(_ on: Bool) {
+        scanner.demoAges = on
         lastSeen = [:]
         refresh()
     }

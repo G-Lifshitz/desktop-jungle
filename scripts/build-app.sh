@@ -1,17 +1,21 @@
 #!/bin/bash
 # Builds Desktop Jungle and wraps it in a .app bundle (needed for the
 # permission prompts and for running as a menu bar-only app).
+# UNIVERSAL=1 builds for both Apple silicon and Intel; that needs Xcode.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-swift build -c release
-BIN="$(swift build -c release --show-bin-path)/DesktopJungle"
+FLAGS=(-c release)
+if [ "${UNIVERSAL:-}" = 1 ]; then FLAGS+=(--arch arm64 --arch x86_64); fi
+swift build "${FLAGS[@]}"
+BIN="$(swift build "${FLAGS[@]}" --show-bin-path)/DesktopJungle"
 APP="build/Desktop Jungle.app"
 
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/DesktopJungle"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 # Ad-hoc signature with an explicit designated requirement. macOS ties
 # permissions (Accessibility, Automation) to the designated requirement; a
 # plain ad-hoc signature uses the build's hash, so every rebuild would lose

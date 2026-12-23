@@ -111,4 +111,15 @@ final class DesktopJungleTests: XCTestCase {
         XCTAssertTrue(locator.identify(url: nil, title: "Documents") == (.stack, "Documents"))
         XCTAssertTrue(locator.identify(url: URL(fileURLWithPath: "/"), title: "Macintosh HD") == (.other, "Macintosh HD"))
     }
+
+    func testOpenAtLoginNeedsTheApplicationsFolder() {
+        let home = URL(fileURLWithPath: "/Users/me")
+        func ok(_ path: String) -> Bool { LoginItem.isInstalled(URL(fileURLWithPath: path), home: home) }
+        XCTAssertTrue(ok("/Applications/Desktop Jungle.app"))
+        XCTAssertTrue(ok("/Applications/Fun/Desktop Jungle.app"))
+        XCTAssertTrue(ok("/Users/me/Applications/Desktop Jungle.app"))
+        XCTAssertFalse(ok("/Volumes/Desktop Jungle/Desktop Jungle.app"))
+        XCTAssertFalse(ok("/Users/me/Downloads/Desktop Jungle.app"))
+        XCTAssertFalse(ok("/private/var/folders/x/AppTranslocation/y/d/Desktop Jungle.app"))
+    }
 }

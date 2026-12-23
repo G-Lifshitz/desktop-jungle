@@ -1,4 +1,4 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="assets/icon.png" width="128" height="128" alt="">
 
 # Desktop Jungle
 
@@ -7,16 +7,37 @@ about a week, moss after a month, full jungle after three months. Open, move or
 delete a file and it blooms and clears. Purely visual: it draws a click-through
 layer over the desktop and never changes your files.
 
-## Current state
+## Install
+
+You need macOS 13 or later, and Xcode or its command line tools
+(`xcode-select --install`) with Swift 6.
 
 ```sh
-./scripts/build-app.sh
-open "build/Desktop Jungle.app"
-swift test
+git clone https://github.com/G-Lifshitz/desktop-jungle.git
+cd desktop-jungle
+./scripts/install.sh
 ```
 
-A 🌿 appears in the menu bar. Allow **Accessibility** and **Desktop folder**
-access when asked.
+That builds the app, puts it in Applications and opens it. A 🌿 appears in the menu
+bar, and a welcome window explains the two permissions it needs:
+
+- **Desktop folder**, to see how long files have been ignored.
+- **Accessibility**, to see where each icon is.
+
+It has no network code: nothing leaves your Mac.
+
+### From a disk image
+
+`./scripts/make-dmg.sh` makes one that runs on Apple silicon and Intel. It isn't
+notarized by Apple, so macOS blocks it the first time it's opened on another Mac.
+To allow it, open **System Settings > Privacy & Security**, scroll down and click
+**Open Anyway**.
+
+### Uninstall
+
+Turn off **Open at Login** in the 🌿 menu, quit, and move the app to the Trash.
+
+## Using it
 
 The menu has three art styles (Botanical, Paper Cut, Pixel), a switch for the
 squirrels that live in jungle files, and an on/off switch. Disks and servers get
@@ -45,6 +66,14 @@ nothing. **Pretend Everything Is Old** shows every stage on a tidy desktop.
 - **Squirrels** peek out every 3 to 8 minutes, only where the desktop is visible,
   and not in Low Power Mode or with Reduce Motion on.
 
+## Development
+
+```sh
+./scripts/build-app.sh   # makes build/Desktop Jungle.app
+swift test
+./scripts/make-icon.sh   # redraws the app icon with the app's own art
+```
+
 To log what the app sees, and speed things up for testing:
 
 ```sh
@@ -61,3 +90,7 @@ JUNGLE_SHEET=/tmp/sheet.png swift test --filter testContactSheet
 
 Three growth stages, the bloom, three art styles, squirrels, and an on/off switch
 in the menu bar. No sounds or seasons yet.
+
+## License
+
+[MIT](LICENSE)
