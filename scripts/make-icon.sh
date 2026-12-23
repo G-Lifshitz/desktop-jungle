@@ -1,5 +1,6 @@
 #!/bin/bash
-# Redraws the app icon with the app's own plants. Only needed when the art changes.
+# Redraws the app icon and the repo's preview picture with the app's own plants.
+# Only needed when the art changes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
@@ -11,3 +12,4 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$SET" -o Resources/AppIcon.icns
 cp "$SET/icon_256x256.png" assets/icon.png
+JUNGLE_SOCIAL="$PWD/assets/social-preview.png" swift test --filter testSocialPreview

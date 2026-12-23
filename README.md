@@ -36,7 +36,22 @@ your files are never changed.
 
 ## Install
 
-You need macOS 13 or later, and Xcode or its command line tools
+You need macOS 13 or later, on Apple silicon or Intel.
+
+1. **[Download Desktop Jungle](https://github.com/G-Lifshitz/desktop-jungle/releases/latest)**
+   (the `.dmg` file), open it and drag the app into Applications.
+2. Open the app. macOS will block it, because it isn't notarized by Apple.
+3. Open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
+   You only do this once.
+
+Look for 🌿 in the menu bar.
+
+<details>
+<summary><b>Or build it yourself</b></summary>
+
+<br>
+
+This skips the macOS warning. You need Xcode or its command line tools
 (`xcode-select --install`) with Swift 6.
 
 ```sh
@@ -45,7 +60,9 @@ cd desktop-jungle
 ./scripts/install.sh
 ```
 
-That builds the app, puts it in Applications and opens it. Look for 🌿 in the menu bar.
+That builds the app, puts it in Applications and opens it.
+
+</details>
 
 A welcome window explains the two permissions it needs:
 
@@ -53,18 +70,6 @@ A welcome window explains the two permissions it needs:
 - **Accessibility**, to see where each icon is.
 
 🔒 There is no network code in the app. Nothing leaves your Mac.
-
-<details>
-<summary><b>Sharing it as a disk image</b></summary>
-
-<br>
-
-`./scripts/make-dmg.sh` makes one that runs on Apple silicon and Intel. It isn't
-notarized by Apple, so macOS blocks it the first time it's opened on another Mac.
-To allow it, open **System Settings > Privacy & Security**, scroll down and click
-**Open Anyway**.
-
-</details>
 
 <details>
 <summary><b>Uninstalling</b></summary>
@@ -118,7 +123,8 @@ All of them are in the 🌿 menu.
 ```sh
 ./scripts/build-app.sh   # makes build/Desktop Jungle.app
 swift test
-./scripts/make-icon.sh   # redraws the app icon with the app's own art
+./scripts/make-icon.sh   # redraws the app icon and preview picture
+./scripts/make-dmg.sh    # makes a disk image for Apple silicon and Intel
 ```
 
 Log what the app sees, and speed things up for testing:

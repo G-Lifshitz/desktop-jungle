@@ -14,6 +14,13 @@ APP="build/Desktop Jungle.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/DesktopJungle"
+# Debug symbols hold the paths of the folder it was built in, which include
+# your user name. Leave them out, so they don't end up in a shared copy.
+strip -S -x "$APP/Contents/MacOS/DesktopJungle"
+if grep -aqF "$HOME" "$APP/Contents/MacOS/DesktopJungle"; then
+  echo "The app still contains your home folder's path; not finishing." >&2
+  exit 1
+fi
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 # Ad-hoc signature with an explicit designated requirement. macOS ties

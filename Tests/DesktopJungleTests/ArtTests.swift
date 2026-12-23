@@ -114,17 +114,19 @@ final class ArtTests: XCTestCase {
         try NSBitmapImageRep(cgImage: ctx.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
     }
 
+    /// A plain blue folder, drawn here so no macOS artwork ends up in the pictures.
+    private func folder(_ b: Brush) {
+        let back = CGMutablePath()
+        back.addRoundedRect(in: CGRect(x: 3, y: 11, width: 28, height: 20), cornerWidth: 4, cornerHeight: 4)
+        back.addRoundedRect(in: CGRect(x: 3, y: 16, width: 58, height: 38), cornerWidth: 4, cornerHeight: 4)
+        b.fill(back, .hex(0x2F86C4))
+        let front = CGPath(roundedRect: CGRect(x: 3, y: 21, width: 58, height: 34), cornerWidth: 4, cornerHeight: 4, transform: nil)
+        b.fill(front, [(0, .hex(0x8AD4F7)), (1, .hex(0x4AA6DE))], from: pt(0, 21), to: pt(0, 55))
+    }
+
     /// Set JUNGLE_ICON to a path to draw the app icon (see scripts/make-icon.sh).
     func testAppIcon() throws {
         guard let path = ProcessInfo.processInfo.environment["JUNGLE_ICON"] else { throw XCTSkip("no JUNGLE_ICON") }
-        func folder(_ b: Brush) {
-            let back = CGMutablePath()
-            back.addRoundedRect(in: CGRect(x: 3, y: 11, width: 28, height: 20), cornerWidth: 4, cornerHeight: 4)
-            back.addRoundedRect(in: CGRect(x: 3, y: 16, width: 58, height: 38), cornerWidth: 4, cornerHeight: 4)
-            b.fill(back, .hex(0x2F86C4))
-            let front = CGPath(roundedRect: CGRect(x: 3, y: 21, width: 58, height: 34), cornerWidth: 4, cornerHeight: 4, transform: nil)
-            b.fill(front, [(0, .hex(0x8AD4F7)), (1, .hex(0x4AA6DE))], from: pt(0, 21), to: pt(0, 55))
-        }
         let small = try XCTUnwrap(Brush(size: 64, scale: 2)); folder(small)
         let plant = Plant(seed: 44, shape: try XCTUnwrap(IconShape(try XCTUnwrap(small.image))))
 
@@ -138,6 +140,45 @@ final class ArtTests: XCTestCase {
         let art = try XCTUnwrap(PlantPainter.image(plant, days: 150, style: .paper, scale: zoom, moment: .peek(t: 0.3)))
         icon.draw(art, x: x - PlantPainter.padding * zoom, y: y - PlantPainter.padding * zoom, size: PlantPainter.box * zoom)
         try NSBitmapImageRep(cgImage: XCTUnwrap(icon.image)).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
+    }
+
+    /// Set JUNGLE_SOCIAL to a path to draw the picture shown when the repo is
+    /// shared (see scripts/make-icon.sh). GitHub wants 1280 x 640.
+    func testSocialPreview() throws {
+        guard let path = ProcessInfo.processInfo.environment["JUNGLE_SOCIAL"] else { throw XCTSkip("no JUNGLE_SOCIAL") }
+        let small = try XCTUnwrap(Brush(size: 64, scale: 2)); folder(small)
+        let shape = try XCTUnwrap(IconShape(try XCTUnwrap(small.image)))
+        let b = try XCTUnwrap(Brush(size: 1280, scale: 1))
+        b.fill(CGPath(rect: CGRect(x: 0, y: 0, width: 1280, height: 640), transform: nil),
+               [(0, .hex(0x2B8A60)), (1, .hex(0x123F30))], from: pt(0, 0), to: pt(0, 640))
+
+        func file(_ days: Int, _ x: Double, _ y: Double, _ zoom: Double, seed: UInt32, _ moment: PlantPainter.Moment = .still) throws {
+            b.isolated {
+                b.ctx.translateBy(x: x, y: y); b.ctx.scaleBy(x: zoom, y: zoom)
+                folder(b)
+            }
+            let art = try XCTUnwrap(PlantPainter.image(Plant(seed: seed, shape: shape), days: days, style: .botanical, scale: zoom, moment: moment))
+            b.draw(art, x: x - PlantPainter.padding * zoom, y: y - PlantPainter.padding * zoom, size: PlantPainter.box * zoom)
+        }
+        try file(150, 780, 172, 5.5, seed: 44, .peek(t: 0.3))
+
+        func text(_ s: String, _ size: Double, _ weight: NSFont.Weight, _ color: CGColor, x: Double, baseline: Double) {
+            let base = NSFont.systemFont(ofSize: size, weight: weight)
+            let font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? base
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [
+                .font: font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): color]))
+            b.isolated {
+                b.ctx.translateBy(x: x, y: baseline); b.ctx.scaleBy(x: 1, y: -1)
+                b.ctx.textPosition = .zero
+                CTLineDraw(line, b.ctx)
+            }
+        }
+        text("Desktop", 124, .heavy, .hex(0xFFFFFF), x: 80, baseline: 262)
+        text("Jungle", 124, .heavy, .hex(0xFFFFFF), x: 80, baseline: 384)
+        text("The files you ignore get overgrown.", 34, .medium, .hex(0xD5F2DC), x: 84, baseline: 456)
+
+        let picture = try XCTUnwrap(b.image?.cropping(to: CGRect(x: 0, y: 0, width: 1280, height: 640)))
+        try NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
     }
 
     /// Set JUNGLE_DESKTOP to a path to see this Mac's own desktop files, laid out
