@@ -26,6 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let settings = Settings()
     private var settingsWindow: SettingsWindow?
     private var squirrelTimer: Timer?
+    private let perches = PerchKeeper()
+    private let groundPlay = GroundPlay()
 
     private lazy var shapes = IconShapeStore { [weak self] in self?.render() }
     private var plants: [String: Plant] = [:]
@@ -116,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func screensChanged() {
         rebuildWindows()
+        perches.screensChanged()
         render()
         refresh()
     }
@@ -125,6 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         windows = NSScreen.screens.map { OverlayWindow(screen: $0) }
         for w in windows {
             if enabled { w.orderFrontRegardless() }
+            w.overlayView.groundMenu = { [weak self] in self?.groundMenu() ?? NSMenu() }
         }
     }
 
@@ -237,7 +241,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let ids = Set(placements.map(\.id))
         plants = plants.filter { ids.contains($0.key) }
         let dressed = enabled && started ? placements.compactMap(backdropIcon) : nil
+        perches.show(enabled && started && settings.windows ? (scene, settings.style) : nil)
+        groundPlay.show(enabled && started && settings.ground ? windows : [])
         for w in windows {
+            w.overlayView.visitors = settings.visitors
             w.overlayView.items = enabled ? items : []
             w.overlayView.setBackdrop(dressed, scene: scene, style: settings.style)
         }
@@ -277,12 +284,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Squirrel
 
-    /// One squirrel every few minutes, at an unpredictable moment.
+    /// One visit every few minutes, at an unpredictable moment.
     private func scheduleSquirrel() {
         squirrelTimer?.invalidate(); squirrelTimer = nil
         guard enabled, started, settings.visitors else { return }
         let fixed = UserDefaults.standard.double(forKey: "squirrelSeconds")
-        let timer = Timer(timeInterval: fixed > 0 ? fixed : .random(in: 180...480), repeats: false) { [weak self] _ in
+        let timer = Timer(timeInterval: fixed > 0 ? fixed : .random(in: 60...210), repeats: false) { [weak self] _ in
             if !ProcessInfo.processInfo.isLowPowerModeEnabled { self?.showSquirrel(anywhere: false) }
             self?.scheduleSquirrel()
         }
@@ -298,12 +305,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func showSquirrel(anywhere: Bool) {
         guard enabled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
               let top = NSScreen.screens.first?.frame.height else { return }
+        // Along a window or out of an old file, whichever is possible.
+        if settings.windows, squirrelHomes.isEmpty || Bool.random(), perches.run() { return }
         // Preferably where someone can see it, not behind a window.
         let homes = squirrelHomes
         let visible = homes.filter {
             IconHitTest.reachesDesktop(NSPoint(x: $0.frame.midX, y: top - $0.frame.minY + 8))
         }
-        guard let home = visible.randomElement() ?? (anywhere ? homes.randomElement() : nil) else { return }
+        guard let home = visible.randomElement() ?? (anywhere ? homes.randomElement() : nil) else {
+            if settings.windows { _ = perches.run() }
+            return
+        }
         windows.forEach { $0.overlayView.play(.peek, home) }
     }
 
@@ -331,12 +343,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(item("Show Jungle", #selector(toggleEnabled), state: enabled))
         menu.addItem(.separator())
-        menu.addItem(choices("Scenery", Scenery.allCases.map { ($0.title, $0.rawValue, $0 == settings.scenery) }, #selector(pickScenery(_:))))
+        menu.addItem(choices("Scenery", (Scenery.places + Scenery.seasons).map { ($0.title, $0.rawValue, $0 == settings.scenery) }, #selector(pickScenery(_:))))
         menu.addItem(choices("Style", ArtStyle.allCases.map { ($0.title, $0.rawValue, $0 == settings.style) }, #selector(pickStyle(_:))))
         menu.addItem(item("Settings…", #selector(showSettings), key: ","))
         menu.addItem(.separator())
         let call = item("Call a \(scene.visitor)", #selector(callSquirrel))
-        if squirrelHomes.isEmpty { call.action = nil; call.toolTip = "\(scene.visitor)s need a file ignored for three months" }
+        if squirrelHomes.isEmpty && !settings.windows { call.action = nil; call.toolTip = "\(scene.visitor)s need a file ignored for three months" }
         menu.addItem(call)
         menu.addItem(.separator())
         menu.addItem(item("Pretend Everything Is Old", #selector(toggleDemo), state: scanner.demoAges))
@@ -365,6 +377,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let state { mi.state = state ? .on : .off }
         return mi
     }
+
+    /// The ground takes right-clicks too, so it offers something of its own.
+    private func groundMenu() -> NSMenu {
+        let menu = NSMenu(), clear = item("Clear What I Planted", #selector(clearGarden))
+        if !windows.contains(where: \.overlayView.hasGarden) { clear.action = nil }
+        menu.addItem(clear)
+        menu.addItem(item("Call a \(scene.visitor)", #selector(callSquirrel)))
+        menu.addItem(.separator())
+        menu.addItem(item("Settings…", #selector(showSettings)))
+        return menu
+    }
+
+    @objc private func clearGarden() { windows.forEach { $0.overlayView.clearGarden() } }
 
     @objc private func toggleEnabled() {
         enabled.toggle()

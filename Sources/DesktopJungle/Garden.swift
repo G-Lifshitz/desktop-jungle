@@ -1,0 +1,33 @@
+import CoreGraphics
+import Foundation
+
+/// What someone has planted along the ground of one display, by scenery. Kept until picked.
+final class Garden {
+    struct Sprout: Equatable {
+        /// Part of the screen's width, and points below the hill's surface.
+        let x, down: Double
+        let seed: UInt32
+    }
+    static let most = 40
+    private let store: UserDefaults?, key: String
+    private var all: [String: [[Double]]]
+
+    /// No store means it's forgotten on quitting.
+    init(store: UserDefaults? = nil, display: String = "") {
+        self.store = store; key = "garden \(display)"
+        all = store?.dictionary(forKey: key) as? [String: [[Double]]] ?? [:]
+    }
+
+    subscript(scene: Scene) -> [Sprout] {
+        get {
+            (all[scene.rawValue] ?? []).compactMap { v in
+                guard v.count == 3, v.allSatisfy(\.isFinite), let seed = UInt32(exactly: v[2]) else { return nil }
+                return Sprout(x: v[0], down: v[1], seed: seed)
+            }
+        }
+        set {
+            all[scene.rawValue] = newValue.suffix(Self.most).map { [$0.x, $0.down, Double($0.seed)] }
+            store?.set(all, forKey: key)
+        }
+    }
+}

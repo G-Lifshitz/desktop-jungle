@@ -93,8 +93,8 @@ final class ArtTests: XCTestCase {
             Scenery.seasonal.scene(on: try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: month, day: 15))), south: south)
         }
         XCTAssertEqual(try (1...12).map { try scene($0, south: false) },
-                       [.snow, .snow, .spring, .spring, .spring, .ocean, .ocean, .ocean, .autumn, .autumn, .autumn, .snow])
-        XCTAssertEqual(try scene(12, south: true), .ocean)
+                       [.snow, .snow, .spring, .spring, .spring, .summer, .summer, .summer, .autumn, .autumn, .autumn, .snow])
+        XCTAssertEqual(try scene(12, south: true), .summer)
         XCTAssertEqual(try scene(7, south: true), .snow)
     }
 
@@ -165,6 +165,182 @@ final class ArtTests: XCTestCase {
         }
     }
 
+    // MARK: The ground
+
+    private func ground(_ scene: Scene, _ icons: [CGRect] = [], garden: Garden = Garden(), style: ArtStyle = .botanical) -> Backdrop {
+        let b = Backdrop(scene, style, size: CGSize(width: 1200, height: 700), floor: 40, pixelsPerPoint: 1, garden: garden)
+        b.show(icons.enumerated().map { BackdropIcon(id: "\($0)", frame: $1, shape: .stack) }) { $0 }
+        return b
+    }
+
+    func testOnlyTheGroundTakesClicks() throws {
+        for scene in Scene.allCases {
+            let b = ground(scene, [CGRect(x: 600, y: 90, width: 64, height: 64)])
+            XCTAssertEqual(b.target(at: pt(300, 20)), .ground, "\(scene)")
+            XCTAssertNil(b.target(at: pt(300, 500)), "\(scene): empty desktop belongs to Finder")
+            XCTAssertNil(b.target(at: pt(632, 120)), "\(scene): so do icons")
+            XCTAssertNil(b.target(at: pt(632, 60)), "\(scene): and their names")
+            // Something standing up can be hit, but not the gaps in its picture's corners.
+            let (i, l) = try XCTUnwrap(b.props.enumerated().first { !$1.1.isHidden }.map { ($0, $1.1) })
+            let hits = stride(from: l.frame.minY + 20, to: l.frame.maxY, by: 6).filter { y in
+                stride(from: l.frame.minX, to: l.frame.maxX, by: 6).contains { b.target(at: pt($0, y)) == .prop(i) }
+            }
+            XCTAssertFalse(hits.isEmpty, "\(scene)")
+            XCTAssertNil(b.target(at: pt(l.frame.minX + 1, l.frame.maxY - 1)), "\(scene)")
+        }
+    }
+
+    func testClickingPlantsAndPicks() throws {
+        let name = "app.desktopjungle.tests.garden", store = try XCTUnwrap(UserDefaults(suiteName: name))
+        store.removePersistentDomain(forName: name)
+        defer { store.removePersistentDomain(forName: name) }
+        let b = ground(.forest, garden: Garden(store: store, display: "a"))
+        XCTAssertTrue(b.press(at: pt(400, 30)))
+        XCTAssertEqual(b.sprouts.count, 1)
+        let frame = b.sprouts[0].1.frame
+        XCTAssertEqual(frame.midX, 400, accuracy: 0.5); XCTAssertEqual(frame.minY, 27, accuracy: 0.5)
+        // It's still there after a restart, on this display and in this scenery only.
+        XCTAssertEqual(ground(.forest, garden: Garden(store: store, display: "a")).sprouts.first?.1.frame, frame)
+        XCTAssertTrue(ground(.forest, garden: Garden(store: store, display: "b")).sprouts.isEmpty)
+        XCTAssertTrue(ground(.desert, garden: Garden(store: store, display: "a")).sprouts.isEmpty)
+        // An icon that arrives there hides it, and none can be planted under one.
+        let icon = CGRect(x: 368, y: 60, width: 64, height: 64), covered = ground(.forest, [icon], garden: Garden(store: store, display: "a"))
+        XCTAssertTrue(covered.sprouts[0].1.isHidden)
+        XCTAssertFalse(covered.press(at: pt(400, 10)))
+        // The second half of a double-click leaves it; another click picks it.
+        let stem = pt(400, 36)
+        XCTAssertEqual(b.target(at: stem), .sprout(0))
+        XCTAssertFalse(b.press(at: stem, again: true)); XCTAssertEqual(b.sprouts.count, 1)
+        XCTAssertTrue(b.press(at: stem)); XCTAssertTrue(b.sprouts.isEmpty)
+        XCTAssertTrue(Garden(store: store, display: "a")[.forest].isEmpty)
+        for i in 0..<60 { b.garden[.forest] += [Garden.Sprout(x: Double(i) / 60, down: 0, seed: 1)] }
+        XCTAssertEqual(b.garden[.forest].count, Garden.most)
+    }
+
+    func testPlayingLeavesNothingBehind() {
+        var played: [(Backdrop, Int?, Int?)] = []
+        for scene in Scene.allCases {
+            let b = ground(scene), layers = b.front.sublayers?.count, behind = b.back.sublayers?.count
+            played.append((b, layers, behind))
+            for (i, p) in b.props.enumerated() where !p.1.isHidden {
+                for y in stride(from: p.1.frame.minY, to: p.1.frame.maxY, by: 9) where b.target(at: pt(p.1.frame.midX, y)) == .prop(i) { b.press(at: pt(p.1.frame.midX, y)); break }
+            }
+            for x in stride(from: 100.0, to: 500, by: 30) { b.brush(from: pt(x - 30, 20), to: pt(x, 20)) }
+            if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { XCTAssertGreaterThan(b.front.sublayers?.count ?? 0, layers ?? 0, "\(scene)") }
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(3))
+        for (b, layers, behind) in played {
+            XCTAssertEqual(b.front.sublayers?.count, layers, "\(b.scene)"); XCTAssertEqual(b.back.sublayers?.count, behind, "\(b.scene)")
+        }
+    }
+
+    func testTheOverlayPassesClicksToTheGround() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first), window = OverlayWindow(screen: screen), view = window.overlayView
+        XCTAssertTrue(window.ignoresMouseEvents, "click-through until the pointer is on the ground")
+        view.setBackdrop([], scene: .forest, style: .botanical)
+        view.clearGarden()
+        defer { view.clearGarden() }
+        let spot = pt(screen.frame.midX, 6)
+        XCTAssertTrue(view.isPlayable(at: pt(screen.frame.minX + spot.x, screen.frame.minY + spot.y)))
+        XCTAssertFalse(view.isPlayable(at: pt(screen.frame.midX, screen.frame.midY)))
+        func send(_ type: NSEvent.EventType, clicks: Int = 1) throws {
+            window.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(with: type, location: spot, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1)))
+        }
+        window.orderFrontRegardless()   // AppKit drops clicks for windows that aren't on screen
+        defer { window.orderOut(nil) }
+        try send(.leftMouseDown); try send(.leftMouseUp)
+        XCTAssertTrue(view.hasGarden)
+        XCTAssertFalse(window.canBecomeKey)
+        let play = GroundPlay()
+        play.show([window]); play.show([])
+        XCTAssertTrue(window.ignoresMouseEvents, "switched off, it's click-through again")
+    }
+
+    func testWindowTopsClearUpAfterThemselves() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first), view = PerchView(screen: screen)
+        let edge = Perch(window: 7, left: 200, right: 420, y: 300), moved = Perch(window: 7, left: 240, right: 460, y: 340)
+        func layers() -> Int { view.layer?.sublayers?.count ?? 0 }
+        view.show([(edge, 1)], scene: .autumn, style: .botanical, shaken: [], moving: true)
+        XCTAssertEqual(layers(), 2, "what lies there, and what's falling")
+        XCTAssertEqual(try XCTUnwrap(view.layer?.sublayers?.last).frame.minY, screen.frame.height - 300 - PerchPainter.below, accuracy: 0.5)
+        view.run(on: edge, scene: .autumn, style: .botanical)
+        XCTAssertEqual(layers(), 3)
+        // Moving the window sends the runner away and shakes everything off.
+        view.show([], scene: .autumn, style: .botanical, shaken: [7], moving: true)
+        XCTAssertEqual(layers(), 1)
+        view.show([(moved, 0)], scene: .autumn, style: .botanical, shaken: [], moving: false)
+        view.run(on: moved, scene: .autumn, style: .botanical)
+        RunLoop.main.run(until: Date().addingTimeInterval(4.6))
+        XCTAssertEqual(layers(), 1, "only the empty strip is left")
+        view.clear(); XCTAssertEqual(layers(), 0)
+    }
+
+    /// Set JUNGLE_SPROUTS to a path to get a picture of what can be planted and shaken loose.
+    func testSproutPicture() throws {
+        for style in ArtStyle.allCases { for scene in Scene.allCases {
+            for seed in 1...12 { XCTAssertFalse(isEmpty(SproutPainter.sprout(scene, seed: UInt32(seed), style: style, scale: 1)), "\(scene) \(style) \(seed)") }
+            XCTAssertFalse(isEmpty(SproutPainter.treat(scene, style: style, scale: 1)))
+        } }
+        guard let path = ProcessInfo.processInfo.environment["JUNGLE_SPROUTS"] else { throw XCTSkip("no JUNGLE_SPROUTS") }
+        let out = try XCTUnwrap(Brush(width: 1400, height: 80 * Double(Scene.allCases.count), scale: 1))
+        out.fill(CGPath(rect: CGRect(x: 0, y: 0, width: 1400, height: 1000), transform: nil), .hex(0x6E86A6))
+        for (row, scene) in Scene.allCases.enumerated() {
+            for (c, style) in [ArtStyle.botanical, .pixel].enumerated() {
+                let x = Double(c) * 700, y = Double(row) * 80 + 4
+                for i in 0..<8 { out.draw(try XCTUnwrap(SproutPainter.sprout(scene, seed: UInt32(i * 77 + 3), style: style, scale: 2)), x: x + Double(i) * 78, y: y, width: 76, height: 72) }
+                out.draw(try XCTUnwrap(SproutPainter.treat(scene, style: style, scale: 2)), x: x + 640, y: y + 40, size: 24)
+            }
+        }
+        try NSBitmapImageRep(cgImage: XCTUnwrap(out.image)).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
+    }
+
+    func testOnlyVisiblePartsOfWindowTopsCount() {
+        func window(_ id: CGWindowID, _ x: Double, _ y: Double, _ w: Double, _ h: Double, ordinary: Bool = true) -> OpenWindow {
+            OpenWindow(id: id, frame: CGRect(x: x, y: y, width: w, height: h), ordinary: ordinary)
+        }
+        // A window in front covers the middle of another's edge.
+        let split = WindowTops.perches([window(1, 400, 50, 300, 400), window(2, 100, 100, 1000, 600)])
+        XCTAssertEqual(split, [Perch(window: 1, left: 408, right: 692, y: 50), Perch(window: 2, left: 108, right: 397, y: 100), Perch(window: 2, left: 703, right: 1092, y: 100)])
+        // One behind doesn't, and one that's lower down doesn't either.
+        XCTAssertEqual(WindowTops.perches([window(2, 100, 100, 1000, 600), window(1, 400, 50, 300, 400)]).filter { $0.window == 2 }.count, 1)
+        XCTAssertEqual(WindowTops.perches([window(1, 400, 300, 300, 200), window(2, 100, 100, 1000, 600)]).filter { $0.window == 2 }.count, 1)
+        // Palettes cover, but nothing sits on them. Fully covered edges and tiny windows are left alone.
+        XCTAssertEqual(WindowTops.perches([window(3, 0, 80, 2000, 100, ordinary: false), window(2, 100, 100, 1000, 600)]), [])
+        XCTAssertEqual(WindowTops.perches([window(4, 0, 0, 150, 300)]), [])
+    }
+
+    func testThingsGatherSlowlyAndNeverRearrange() throws {
+        let levels = [0, 10, 60, 120, 300].map { PerchKeeper.level(after: $0) }
+        XCTAssertEqual(levels, levels.sorted()); XCTAssertEqual(levels.first, 0); XCTAssertEqual(levels.last, 1)
+        for style in ArtStyle.allCases {
+            for scene in Scene.allCases {
+                func strip(_ level: Double) -> CGImage? { PerchPainter.strip(scene, width: 600, level: level, seed: 9, style: style, scale: 1) }
+                XCTAssertFalse(isEmpty(strip(1)), "\(scene) \(style)")
+                XCTAssertNotEqual(bytes(strip(0.25)), bytes(strip(1)), "\(scene) \(style)")
+                XCTAssertEqual(bytes(strip(0.7)), bytes(strip(0.7)))
+                XCTAssertFalse(isEmpty(PerchPainter.runner(scene, .run, style: style, scale: 1)))
+            }
+        }
+    }
+
+    /// Set JUNGLE_PERCH to a path to get a picture of what gathers on windows.
+    func testPerchPicture() throws {
+        guard let path = ProcessInfo.processInfo.environment["JUNGLE_PERCH"] else { throw XCTSkip("no JUNGLE_PERCH") }
+        let w = 760.0, row = 92.0, scenes = Scene.allCases, out = try XCTUnwrap(Brush(width: w * 2, height: row * Double(scenes.count) + 10, scale: 1))
+        out.fill(CGPath(rect: CGRect(x: 0, y: 0, width: 2000, height: 2000), transform: nil), .hex(0x6E86A6))
+        for (i, scene) in scenes.enumerated() {
+            for (c, (style, level)) in [(ArtStyle.botanical, 1.0), (.pixel, 1.0)].enumerated() {
+                let x = Double(c) * w + 20, y = Double(i) * row + 52
+                out.fill(CGPath(roundedRect: CGRect(x: x, y: y, width: w - 40, height: 36), cornerWidth: 9, cornerHeight: 9, transform: nil), .hex(0x26282C))
+                for (k, pose) in [PerchPainter.Pose.run, .stop].enumerated() {
+                    out.draw(try XCTUnwrap(PerchPainter.runner(scene, pose, style: style, scale: 1.7)), x: x + 420 + Double(k) * 90, y: y - 52 * 0.85 + 4, width: 72 * 0.85, height: 52 * 0.85)
+                }
+                out.draw(try XCTUnwrap(PerchPainter.strip(scene, width: w - 56, level: level, seed: 9, style: style, scale: 2)), x: x + 8, y: y - 30, width: w - 56, height: 44)
+            }
+        }
+        try NSBitmapImageRep(cgImage: XCTUnwrap(out.image)).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
+    }
+
     /// Set JUNGLE_SCENERY to a folder to get a picture of every scenery in every style.
     func testSceneryPictures() throws {
         guard let folder = ProcessInfo.processInfo.environment["JUNGLE_SCENERY"] else { throw XCTSkip("no JUNGLE_SCENERY") }
@@ -191,7 +367,7 @@ final class ArtTests: XCTestCase {
                 }
                 paint(stage.front)
                 if scene == .ocean { for (i, f) in OceanPainter.Fish.allCases.enumerated() { out.draw(BackdropPainter.fish(f, style, scale: 1.5 * k)!, x: 330 + Double(i) * 90, y: top + 240, width: 60, height: 48) } }
-                if scene == .desert { out.draw(BackdropPainter.tumbleweed(style, scale: 1.6 * k)!, x: 430, y: top + 262, width: 51, height: 51) }
+                if scene == .desert || scene == .summer { out.draw(BackdropPainter.roller(scene, style, scale: 1.6 * k)!, x: 430, y: top + 262, width: 51, height: 51) }
             }
             try NSBitmapImageRep(cgImage: XCTUnwrap(out.image)).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: folder + "/\(scene).png"))
         }

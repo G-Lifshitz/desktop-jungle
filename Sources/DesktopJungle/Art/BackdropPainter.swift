@@ -46,11 +46,13 @@ enum BackdropPainter {
 
     private static func colors(_ scene: Scene) -> (back: CGColor, top: CGColor, bottom: CGColor) {
         switch scene {
+        case .forest: return (.hex(0x1F4F40), .hex(0x5C8246), .hex(0x33301D))
         case .jungle: return (.hex(0x1F5A3C), .hex(0x35854A), .hex(0x173D2B))
         case .desert: return (.hex(0xD9A066), .hex(0xF3D195), .hex(0xD09A5A))
         case .snow: return (.hex(0xBCD5EC), .hex(0xFFFFFF), .hex(0xC3DAF0))
         case .ocean: return (.hex(0xC9B482), .hex(0xF1E2B8), .hex(0xC2A56C))
         case .spring: return (.hex(0x5FA845), .hex(0x9BD66E), .hex(0x3F8F4E))
+        case .summer: return (.hex(0xE0B26C), .hex(0xFBE3AE), .hex(0xDDAA62))
         case .autumn: return (.hex(0x8A4B22), .hex(0xC98A3E), .hex(0x7A3B17))
         }
     }
@@ -71,8 +73,21 @@ enum BackdropPainter {
                 b.stroke(shape { p in p.move(to: pt(x, y + 2)); p.addQuadCurve(to: pt(x + lean, y - h), control: pt(x, y - h * 0.5)) }, r.pick(blades), style == .pixel ? 2 : 1.5)
             }
             if scene == .spring { each(46) { x, y in blossom(b, x, y - r.next(2, 8), r.next(2.6, 4), r.pick([0, 1, 2]), style) } }
+        case .forest:
+            each(style == .pixel ? 14 : 8) { x, y in ForestPainter.needles(b, x, y + r.next(-1, 12), r.next(5, 9), &r, style) }
+            each(16) { x, y in
+                let h = r.next(3, 8), lean = r.next(-4, 4)
+                b.stroke(shape { p in p.move(to: pt(x, y + 2)); p.addQuadCurve(to: pt(x + lean, y - h), control: pt(x, y - h * 0.5)) }, r.pick([.hex(0x5FA845), .hex(0x2F8F4E)]), style == .pixel ? 2 : 1.4)
+            }
+            each(170) { x, y in ForestPainter.cone(b, x, y + r.next(3, 8), 10, r.pick([1.2, -1.2]), style) }
+            each(260) { x, y in PlantPainter.mushroom(b, Plant.Mushroom(x: x, height: 8, size: 5, lean: 1), 1, style, base: y + 5) }
         case .autumn:
             each(11) { x, y in leaf(b, x, y + r.next(-1, max(2, min(depth, 20))), r.next(5, 9), r.next(0, 6), Int(r.next(0, 4)), style) }
+        case .summer:
+            each(48) { x, y in
+                let y = y + r.next(5, 14)
+                if r.chance(0.5) { SummerPainter.shell(b, x, y, r.next(3, 4.6), style) } else { b.oval(x, y, 2.4, 1.5, .hex(0xC98C4C)) }
+            }
         case .desert, .ocean:
             each(30) { x, y in
                 let s = r.next(1, 2.6)
@@ -106,8 +121,27 @@ enum BackdropPainter {
                 OceanPainter.starfish(b, 64, 86, 11, s)
             }]
         case .jungle: return [
-            Prop(width: 150, height: 110, spots: [0.06, 0.93, 0.2]) { b, s in fern(b, 70, 110, 88, 7, s) },
-            Prop(width: 100, height: 74, spots: [0.7, 0.4, 0.55]) { b, s in fern(b, 50, 74, 56, 5, s) }]
+            Prop(width: 190, height: 190, spots: [0.08, 0.92, 0.22]) { b, s in
+                TropicPainter.bananaPlant(b, 96, 190, 176, s)
+                for (x, h, lean, tone) in [(136.0, 60.0, 0.5, 2), (150, 48, 0.9, 1), (128, 74, 0.1, 0)] { TropicPainter.monstera(b, x, 190, h, lean: lean, s, tone: tone) }
+                fern(b, 48, 190, 54, 7, s)
+            },
+            Prop(width: 170, height: 116, spots: [0.7, 0.4, 0.55]) { b, s in
+                b.ctx.translateBy(x: 26, y: 20)
+                fern(b, 88, 96, 58, 5, s)
+                for (x, h, lean, tone) in [(40.0, 60.0, -0.8, 2), (56, 64, 0.7, 1), (48, 88, 0, 0)] { TropicPainter.monstera(b, x, 96, h, lean: lean, s, tone: tone) }
+                blossom(b, 70, 78, 8, 0, s); blossom(b, 24, 84, 6.5, 0, s)
+            }]
+        case .forest: return [
+            Prop(width: 190, height: 200, spots: [0.08, 0.92, 0.24]) { b, s in
+                ForestPainter.pine(b, 128, 198, 140, s, tone: 1); ForestPainter.pine(b, 78, 200, 192, s); ForestPainter.pine(b, 32, 200, 92, s, tone: 1); ForestPainter.pine(b, 158, 200, 78, s)
+            },
+            Prop(width: 120, height: 150, spots: [0.9, 0.78, 0.3]) { b, s in ForestPainter.pine(b, 80, 150, 112, s, tone: 1); ForestPainter.pine(b, 42, 150, 144, s) },
+            Prop(width: 110, height: 66, spots: [0.66, 0.42, 0.55]) { b, s in
+                fern(b, 86, 66, 40, 5, s); ForestPainter.stump(b, 46, 65, 46, 32, s)
+                for (x, h, z) in [(16.0, 20.0, 9.5), (28, 12, 6.5), (74, 14, 7)] { PlantPainter.mushroom(b, Plant.Mushroom(x: x, height: h, size: z, lean: 1), 1, s, base: 65) }
+            },
+            Prop(width: 70, height: 84, spots: [0.38, 0.5, 0.18]) { b, s in ForestPainter.pine(b, 35, 84, 80, s) }]
         case .spring: return [Prop(width: 110, height: 70, spots: [0.09, 0.9, 0.3]) { b, s in
             for (x, h, c) in [(24.0, 44.0, 0), (46, 56, 1), (66, 38, 2), (86, 50, 0)] {
                 b.stroke(shape { p in p.move(to: pt(x + 2, 70)); p.addQuadCurve(to: pt(x, 70 - h), control: pt(x + 5, 70 - h * 0.5)) }, .hex(0x3F8F4E), 2.2)
@@ -115,11 +149,14 @@ enum BackdropPainter {
                 blossom(b, x, 70 - h, 9, c, s)
             }
         }]
+        case .summer: return [
+            Prop(width: 130, height: 150, spots: [0.09, 0.9, 0.22]) { b, s in SummerPainter.palm(b, 46, 150, 150, lean: 1, s) },
+            Prop(width: 150, height: 90, spots: [0.7, 0.4, 0.55]) { b, s in SummerPainter.parasol(b, 44, 90, 84, s); SummerPainter.castle(b, 110, 86, 30, s) }]
         case .autumn: return [Prop(width: 100, height: 60, spots: [0.09, 0.9, 0.3]) { b, s in pumpkin(b, 40, 58, 25, s); pumpkin(b, 80, 59, 14, s) }]
         }
     }
 
-    private static func fern(_ b: Brush, _ x: Double, _ y: Double, _ h: Double, _ n: Int, _ style: ArtStyle) {
+    static func fern(_ b: Brush, _ x: Double, _ y: Double, _ h: Double, _ n: Int, _ style: ArtStyle) {
         for i in (0..<n).sorted(by: { abs($0 * 2 - n + 1) < abs($1 * 2 - n + 1) }) {
             let q = Double(i) / Double(n - 1) * 2 - 1, tall = h * (1 - 0.35 * abs(q))
             let end = pt(x + q * h * 0.62, y - tall * (1 - 0.45 * abs(q))), bend = pt(x + q * h * 0.2, y - tall * 1.05)
@@ -132,7 +169,7 @@ enum BackdropPainter {
         }
     }
 
-    private static func leafBlade(_ b: Brush, _ x: Double, _ y: Double, _ n: Double, _ angle: Double, _ style: ArtStyle, tone: Int = 0) {
+    static func leafBlade(_ b: Brush, _ x: Double, _ y: Double, _ n: Double, _ angle: Double, _ style: ArtStyle, tone: Int = 0) {
         b.isolated {
             b.ctx.translateBy(x: x, y: y); b.ctx.rotate(by: angle)
             b.fill(shape { p in p.move(to: .zero); p.addQuadCurve(to: pt(n, 0), control: pt(n * 0.4, -n * 0.34)); p.addQuadCurve(to: .zero, control: pt(n * 0.4, n * 0.34)) },
@@ -167,13 +204,18 @@ enum BackdropPainter {
 
     // MARK: On the icons
 
-    static func hasTopping(_ scene: Scene) -> Bool { [.snow, .spring, .autumn].contains(scene) }
+    static func hasTopping(_ scene: Scene) -> Bool { [.snow, .spring, .autumn, .forest].contains(scene) }
 
     /// What has fallen on an icon. Extends `SnowPainter.padding` past it on every side.
     static func topping(_ scene: Scene, _ icon: IconShape, seed: UInt32, style: ArtStyle, scale: Double) -> CGImage? {
         if scene == .snow { return SnowPainter.cap(icon, seed: seed, style: style, scale: scale) }
         return PixelArt.draw(width: SnowPainter.box, height: SnowPainter.box, origin: SnowPainter.padding, style: style, scale: scale) { b in
             var r = SeededRandom(seed)
+            if scene == .forest {
+                for _ in 0..<13 { let x = r.next(icon.left + 3, icon.right - 3); ForestPainter.needles(b, x, icon.edge(x) - r.next(-1, 1.5), r.next(5, 9), &r, style) }
+                let x = r.next(icon.left + 10, icon.right - 10)
+                return ForestPainter.cone(b, x, icon.edge(x) - 3.5, 9, r.pick([1.25, -1.25]), style)
+            }
             for _ in 0..<4 {
                 let x = r.next(icon.left + 4, icon.right - 4), y = icon.edge(x)
                 if scene == .autumn { leaf(b, x, y - 1, r.next(11, 15), r.next(-0.6, 0.6), Int(r.next(0, 4)), style) }
@@ -208,7 +250,26 @@ enum BackdropPainter {
         case .ocean:
             let f = bit { OceanPainter.bubble($0, 8, 8, 6, style) }
             return [Drift(picture: f, size: 6, speed: 34, alpha: 0.7, rate: 0.8), Drift(picture: f, size: 13, speed: 52, alpha: 0.9, rate: 0.28)]
-        case .jungle, .desert: return []
+        case .forest:
+            return [0x9A5A2A, 0x5FA845].map { c in Drift(picture: bit { ForestPainter.needle($0, 8, 8, 13, 0.9, .hex(UInt32(c)), style) }, size: 13, speed: 34, alpha: 0.95, rate: 0.3) }
+        case .jungle, .desert, .summer: return []
+        }
+    }
+
+    /// What tumbles off a window that's moved, with sizes on screen.
+    static func crumbs(_ scene: Scene, _ style: ArtStyle) -> [(CGImage, Double)] {
+        func dots(_ colors: [UInt32], _ size: Double) -> [(CGImage, Double)] {
+            colors.compactMap { c in
+                guard let b = Brush(size: 16, scale: 2) else { return nil }
+                if style == .pixel { b.fill(CGPath(rect: CGRect(x: 3, y: 3, width: 10, height: 10), transform: nil), .hex(c)) } else { b.circle(8, 8, 6, .hex(c)) }
+                return b.image.map { ($0, size) }
+            }
+        }
+        switch scene {
+        case .snow: return dots([0xFFFFFF, 0xFFFFFF, 0xE3F1FC], 8)
+        case .desert, .summer: return dots([0xF7DCA4, 0xEBC07C, 0xC98C4C], 5)
+        case .jungle: return dots([0x5FA845, 0x2F8F4E, 0x8CC84B], 6)
+        case .ocean, .spring, .autumn, .forest: return drifts(scene, style).compactMap { d in d.picture.map { ($0, d.size) } }
         }
     }
 
@@ -246,8 +307,12 @@ enum BackdropPainter {
         PixelArt.draw(width: 40, height: 32, origin: 0, style: style, scale: scale) { b in b.ctx.translateBy(x: 19, y: 16); OceanPainter.fish(b, kind, style) }
     }
 
-    static func tumbleweed(_ style: ArtStyle, scale: Double) -> CGImage? {
-        PixelArt.draw(width: 32, height: 32, origin: 0, style: style, scale: scale) { b in b.ctx.translateBy(x: 16, y: 16); DesertPainter.tumbleweed(b, style) }
+    /// What rolls along the ground.
+    static func roller(_ scene: Scene, _ style: ArtStyle, scale: Double) -> CGImage? {
+        PixelArt.draw(width: 32, height: 32, origin: 0, style: style, scale: scale) { b in 
+            b.ctx.translateBy(x: 16, y: 16)
+            if scene == .summer { SummerPainter.beachBall(b, style) } else { DesertPainter.tumbleweed(b, style) }
+        }
     }
 
     // MARK: Previews
@@ -255,13 +320,13 @@ enum BackdropPainter {
     /// A little view of the scenery, for the settings window.
     static func preview(_ scene: Scene, style: ArtStyle, width: Double, height: Double, scale: Double) -> CGImage? {
         guard let b = Brush(width: width, height: height, scale: scale) else { return nil }
-        let sky: (UInt32, UInt32) = [.jungle: (0x2B6B5A, 0xA8D8A0), .desert: (0x5DA9D6, 0xFBE3B5), .snow: (0x5B7FA8, 0xC4D9EC), .ocean: (0x1A6FA8, 0x6CC9D8),
-                                     .spring: (0x7CC4F0, 0xDDF3E6), .autumn: (0x8AA8C0, 0xF7D9A8)][scene]!
+        let sky: (UInt32, UInt32) = [.jungle: (0x2B6B5A, 0xA8D8A0), .forest: (0x5E93A8, 0xDCE8D2), .desert: (0x5DA9D6, 0xFBE3B5), .snow: (0x5B7FA8, 0xC4D9EC), .ocean: (0x1A6FA8, 0x6CC9D8),
+                                     .summer: (0x3FA9E0, 0xCDEFF5), .spring: (0x7CC4F0, 0xDDF3E6), .autumn: (0x8AA8C0, 0xF7D9A8)][scene]!
         b.fill(CGPath(rect: CGRect(x: 0, y: 0, width: width, height: height), transform: nil), [(0, .hex(sky.0)), (1, .hex(sky.1))], from: .zero, to: pt(0, height))
         let depth = 20.0, tall = 30 + headroom
         func at(_ x: Double) -> Double { height - tall + horizon(x, depth: depth) }
         if let prop = props(scene).first {
-            let s = 0.62, x = width * 0.24
+            let s = min(0.62, (height - 28) / prop.height), x = width * 0.24
             if let i = PixelArt.draw(width: prop.width, height: prop.height, origin: 0, style: style, scale: scale * s, { prop.draw($0, style) }) {
                 b.draw(i, x: x - prop.width * s / 2, y: at(x) + 5 - prop.height * s, width: prop.width * s, height: prop.height * s)
             }

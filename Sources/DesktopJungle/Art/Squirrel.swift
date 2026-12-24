@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// The squirrel that lives in jungle files; other sceneries send their own animal
+/// The squirrel that lives in the forest; other sceneries send their own animal
 /// through the same moves. Drawn facing left, standing on (0,0).
 enum Squirrel {
     static let peekDuration: TimeInterval = 5
@@ -29,10 +29,11 @@ enum Squirrel {
             if plant.squirrel.facesRight != looksBack { b.ctx.scaleBy(x: -1, y: 1) }
             switch scene {
             case .desert: DesertPainter.meerkat(b, style, blink: blink, sway: eating ? sin(t * 30) * 0.12 : 0)
-            case .ocean: OceanPainter.crab(b, style, blink: blink, snap: eating ? 0.5 + 0.5 * sin(t * 90) : 0)
+            case .ocean, .summer: OceanPainter.crab(b, style, blink: blink, snap: eating ? 0.5 + 0.5 * sin(t * 90) : 0)
             case .snow: SeasonPainter.penguin(b, style, blink: blink, flap: eating ? abs(sin(t * 60)) : 0)
             case .spring: SeasonPainter.rabbit(b, style, blink: blink, nibble: eating ? sin(t * 150) : 0)
-            default: sitting(b, style, nibble: eating ? sin(t * 150) : 0, flick: sin(t * 40) * 0.06, blink: blink)
+            case .jungle: TropicPainter.monkey(b, style, blink: blink, chew: eating ? sin(t * 110) : 0, flick: sin(t * 40) * 0.08)
+            case .forest, .autumn: sitting(b, style, nibble: eating ? sin(t * 150) : 0, flick: sin(t * 40) * 0.06, blink: blink)
             }
         }
     }
@@ -48,13 +49,20 @@ enum Squirrel {
             b.ctx.translateBy(x: start.x + travel * q, y: start.y - 4 - 78 * q + 118 * q * q)
             b.ctx.rotate(by: dir * (-0.6 + 1.4 * q))
             if dir > 0 { b.ctx.scaleBy(x: -1, y: 1) }
-            switch scene {
-            case .desert: DesertPainter.meerkat(b, style, blink: false, sway: 0)
-            case .ocean: OceanPainter.crab(b, style, blink: false, snap: 1)
-            case .snow: SeasonPainter.penguin(b, style, blink: false, flap: 1)
-            case .spring: SeasonPainter.rabbit(b, style, blink: false, nibble: 0)
-            default: running(b, style)
-            }
+            animal(b, style, scene, running: true)
+        }
+    }
+
+    /// The scenery's animal standing on (0,0), looking left.
+    static func animal(_ b: Brush, _ style: ArtStyle, _ scene: Scene, running fast: Bool) {
+        switch scene {
+        case .desert: DesertPainter.meerkat(b, style, blink: false, sway: 0)
+        case .ocean, .summer: OceanPainter.crab(b, style, blink: false, snap: fast ? 1 : 0)
+        case .snow: SeasonPainter.penguin(b, style, blink: false, flap: fast ? 0.7 : 0)
+        case .spring: SeasonPainter.rabbit(b, style, blink: false, nibble: 0)
+        case .jungle: if fast { TropicPainter.runningMonkey(b, style) } else { TropicPainter.monkey(b, style, blink: false, chew: 0) }
+        case .forest, .autumn:
+            if fast { b.isolated { b.ctx.translateBy(x: 0, y: -6); running(b, style) } } else { sitting(b, style, nibble: 0, flick: 0, blink: false) }
         }
     }
 

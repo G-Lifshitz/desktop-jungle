@@ -15,26 +15,37 @@ final class Backdrop {
     let back = CALayer()    // behind the plants
     let front = CALayer()   // over the plants, under a bloom
     let scene: Scene, style: ArtStyle
-    private let size: CGSize, floor: Double, pixelsPerPoint: Double
-    private let ground = CALayer(), toppings = CALayer()
-    private var props: [(Prop, CALayer)] = []
+    let size: CGSize, pixelsPerPoint: Double, garden: Garden
+    private let floor: Double
+    let ground = CALayer(), planted = CALayer()
+    private let toppings = CALayer()
+    private(set) var props: [(Prop, CALayer)] = []
     private var toppingLayers: [String: CALayer] = [:]
     private var icons: [String: BackdropIcon] = [:]
     private var depth: Double?
     private var moving: CALayer?
     var isMoving: Bool { moving != nil }
 
+    // For playing with the ground, see BackdropTouch.swift.
+    var sprouts: [(Garden.Sprout, CALayer)] = []
+    private(set) var iconFrames: [CGRect] = []
+    private(set) var rollerLayer: CALayer?
+    var visitor: CALayer?
+    var brushed = 0.0
+    lazy var crumbs = BackdropPainter.crumbs(scene, style)
+
     /// `floor` is how high the Dock reaches, from the bottom of the screen.
-    init(_ scene: Scene, _ style: ArtStyle, size: CGSize, floor: Double, pixelsPerPoint: Double) {
-        self.scene = scene; self.style = style; self.size = size; self.floor = floor; self.pixelsPerPoint = pixelsPerPoint
-        for l in [back, front] { l.frame = CGRect(origin: .zero, size: size); l.masksToBounds = true }
+    init(_ scene: Scene, _ style: ArtStyle, size: CGSize, floor: Double, pixelsPerPoint: Double, garden: Garden = Garden()) {
+        self.scene = scene; self.style = style; self.size = size; self.floor = floor; self.pixelsPerPoint = pixelsPerPoint; self.garden = garden
+        for l in [back, front, planted] { l.frame = CGRect(origin: .zero, size: size); l.masksToBounds = true }
         back.zPosition = -1; front.zPosition = 0.5
         for p in BackdropPainter.props(scene) {
             let l = CALayer()
             l.contents = PixelArt.draw(width: p.width, height: p.height, origin: 0, style: style, scale: pixelsPerPoint) { p.draw($0, style) }
+            l.anchorPoint = CGPoint(x: 0.5, y: 0)   // sways from the root
             back.addSublayer(l); props.append((p, l))
         }
-        back.addSublayer(ground); front.addSublayer(toppings)
+        back.addSublayer(ground); back.addSublayer(planted); front.addSublayer(toppings)
     }
 
     /// `place` turns a global frame into one on this display.
@@ -62,11 +73,13 @@ final class Backdrop {
             ground.frame = CGRect(x: 0, y: 0, width: size.width, height: height)
             ground.contents = BackdropPainter.ground(scene, width: size.width, height: height, depth: room, style: style, scale: pixelsPerPoint)
         }
-        placeProps(avoiding: Array(frames.values))
+        iconFrames = Array(frames.values)
+        placeProps(avoiding: iconFrames)
+        showSprouts()
     }
 
     /// How high the front hill, or the highest one, is at `x` from the bottom of the screen.
-    private func surface(_ x: Double, highest: Bool = false) -> Double {
+    func surface(_ x: Double, highest: Bool = false) -> Double {
         let depth = depth ?? 0
         return floor + depth + BackdropPainter.headroom
             - (highest ? BackdropPainter.horizon(x, depth: depth) : BackdropPainter.surface(x, depth: depth))
@@ -89,7 +102,7 @@ final class Backdrop {
 
     func setMoving(_ on: Bool) {
         guard on != (moving != nil) else { return }
-        guard on else { moving?.removeFromSuperlayer(); moving = nil; return }
+        guard on else { moving?.removeFromSuperlayer(); moving = nil; rollerLayer = nil; return }
         let all = CALayer()
         all.frame = front.bounds
         drift(in: all)
@@ -100,7 +113,7 @@ final class Backdrop {
         case .jungle: all.addSublayer(fireflies())
         case .ocean:
             for (i, kind) in OceanPainter.Fish.allCases.enumerated() { all.addSublayer(fish(kind, i)) }
-        case .desert: all.addSublayer(tumbleweed())
+        case .desert, .summer: all.addSublayer(roller())
         default: break
         }
         front.insertSublayer(all, at: 0)
@@ -177,9 +190,9 @@ final class Backdrop {
         return l
     }
 
-    private func tumbleweed() -> CALayer {
+    private func roller() -> CALayer {
         let l = CALayer(), r = 21.0
-        l.contents = BackdropPainter.tumbleweed(style, scale: r / 13 * pixelsPerPoint)
+        l.contents = BackdropPainter.roller(scene, style, scale: r / 13 * pixelsPerPoint)
         l.bounds = CGRect(x: 0, y: 0, width: 32 * r / 13, height: 32 * r / 13)
         l.position = CGPoint(x: -200, y: 0)
         let from = -300.0, length = size.width + 1200, seconds = 34.0
@@ -193,6 +206,7 @@ final class Backdrop {
         let spin = CABasicAnimation(keyPath: "transform.rotation.z")
         spin.byValue = -2 * Double.pi; spin.duration = 2 * .pi * r / (length / seconds) * 1.3; spin.repeatCount = .infinity
         l.add(spin, forKey: "spin")
+        rollerLayer = l
         return l
     }
 }

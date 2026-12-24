@@ -156,7 +156,7 @@ enum SeasonPainter {
         }
     }
 
-    private static func tulip(_ b: Brush, _ x: Double, _ y: Double, _ h: Double, _ c: Shades, _ style: ArtStyle) {
+    static func tulip(_ b: Brush, _ x: Double, _ y: Double, _ h: Double, _ c: Shades, _ style: ArtStyle) {
         guard h > 3 else { return }
         let s = clamp(h * 0.17, 1.5, 4.2)
         b.stroke(shape { p in p.move(to: pt(x, y)); p.addLine(to: pt(x, y - h + s)) }, .hex(0x3F9A50), style == .pixel ? 2 : 1.4)

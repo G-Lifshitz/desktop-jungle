@@ -76,10 +76,12 @@ enum PlantPainter {
             b.ctx.setAlpha(fade)
             switch scene {
             case .desert: DesertPainter.growth(b, plant, growth, style)
+            case .summer: SummerPainter.growth(b, plant, growth, style)
             case .ocean: OceanPainter.growth(b, plant, growth, style)
             case .snow: SeasonPainter.winter(b, plant, growth, style)
             case .spring: SeasonPainter.spring(b, plant, growth, style)
             case .autumn: SeasonPainter.autumn(b, plant, growth, style)
+            case .forest: ForestPainter.growth(b, plant, growth, style)
             case .jungle: greenery(b, plant, growth, style)
             }
             b.ctx.setAlpha(1)
@@ -99,7 +101,10 @@ enum PlantPainter {
         if growth.wild > 0 { web(b, plant.web, clamp(growth.wild * 1.6), style) }
         if growth.moss > 0 { moss(b, plant, growth.moss, style) }
         if growth.wild > 0 {
-            for m in plant.mushrooms { mushroom(b, m, popOut((growth.wild - 0.45) / 0.4), style) }
+            let q = popOut((growth.wild - 0.45) / 0.4)
+            for m in plant.mushrooms {
+                for (d, h, tone) in [(-0.8, 1.5, 2), (0.9, 1.6, 1), (0, 2, 0)] { TropicPainter.monstera(b, m.x + d * 1.5, 65, m.height * h * q, lean: d * 0.8, style, tone: tone) }
+            }
             for v in plant.vines { vine(b, v, easeOut((growth.wild * 1.5 - v.delay) / 0.95), style) }
         }
     }
@@ -142,7 +147,7 @@ enum PlantPainter {
 
     // MARK: Moss
 
-    private static func moss(_ b: Brush, _ plant: Plant, _ amount: Double, _ style: ArtStyle) {
+    static func moss(_ b: Brush, _ plant: Plant, _ amount: Double, _ style: ArtStyle) {
         let live = plant.moss.map { ($0, easeOut((amount * 1.45 - $0.delay) / 0.55)) }.filter { $0.1 > 0 }
         if style == .botanical {
             for (m, q) in live { b.circle(m.x, m.y + 0.9, m.size * q * 1.12, .hsl(98, 45, 15)) }

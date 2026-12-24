@@ -20,11 +20,11 @@ A tiny Mac menu bar app that lets nature reclaim your messy desktop.
 |---|---|
 | 🌫️ **A week** | gathers dust |
 | 🌱 **A month** | grows moss |
-| 🌿 **Three months** | is swallowed by jungle, and a squirrel moves in |
+| 🌿 **Three months** | is swallowed by jungle, and a monkey moves in |
 | 🌸 **Then you open, move or delete it** | it bursts into flowers and comes up clean |
 
-It only draws on top of the desktop. You can click straight through the plants, and
-your files are never changed.
+It only draws on top of the desktop. You can click straight through the plants to your
+files, and they are never changed.
 
 ## Pick a scenery
 
@@ -33,11 +33,26 @@ overgrown in its own way.
 
 | | On your desktop | In files you ignore |
 |---|---|---|
-| 🌿 **Jungle** | ferns, grass and fireflies | moss, vines and a squirrel |
+| 🌴 **Jungle** | banana plants, monsteras and fireflies | moss, vines and a monkey |
+| 🌲 **Forest** | pines, mushrooms and falling needles | pinecones, ferns, more pines and a squirrel |
 | 🌵 **Desert** | dunes, cacti and a tumbleweed | sand, cacti and a meerkat |
-| ❄️ **Snow** | falling snow, a snowman, snow on every icon | frost, icicles, fir trees and a penguin |
 | 🐠 **Ocean** | coral, bubbles and passing fish | seaweed, a reef and a crab |
-| 🍂 **Seasonal** | snow in winter, blossom in spring, ocean in summer, leaves in autumn | also cherry branches and a rabbit in spring, red creeper and a squirrel in autumn |
+| ❄️ **Winter** | falling snow, a snowman, snow on every icon | frost, icicles, fir trees and a penguin |
+| 🌷 **Spring** | flowers and drifting petals | grass, tulips, a cherry tree and a rabbit |
+| 🏖️ **Summer** | a beach with palms, a parasol and a ball | shells, a sandcastle, a palm and a crab |
+| 🍂 **Autumn** | pumpkins and falling leaves | leaf piles, red creeper and a squirrel |
+
+**Automatic** follows the seasons for you.
+
+## Play with it
+
+- **The ground**: click it to plant something, click that to pick it. Shake a tree and
+  see what falls out, or who. Kick the ball. Brush past things and they sway.
+- **Your windows**: snow, leaves and sand settle on top of windows that keep still, and
+  fall off when you move them. Now and then an animal runs along the top.
+
+Either can be switched off in Settings. What you plant stays until you pick it, or
+right-click the ground and choose **Clear What I Planted**.
 
 ## Pick a style
 
@@ -95,7 +110,7 @@ Turn off **Open at login** in Settings, quit, and move the app to the Trash.
 
 ## Things to try
 
-- 🐿️ **Call a Squirrel** if you can't wait for one. They visit jungle files every 3 to 8 minutes. Other sceneries send their own animal.
+- 🐒 **Call a Monkey** if you can't wait for one. They come by every few minutes. Other sceneries send their own animal.
 - 🕰️ **Pretend Everything Is Old** to see a jungle on a tidy desktop.
 - 🌸 **Preview Bloom** to make everything flower without touching a file.
 
@@ -125,7 +140,11 @@ All of them are in the 🌿 menu.
   changes or something is animating.
 - **Moving things** only move while the desktop is visible, and not in Low Power Mode
   or with Reduce Motion on. Disks and servers get no plants.
-- **Seasonal** goes by the date and your Mac's region, so July is winter in Australia.
+- **The ground** takes the mouse only while the pointer is on it or on something standing
+  there. Icons, their names and the rest of the desktop always belong to Finder.
+- **Windows**: macOS tells any app where windows are without a permission. The app looks
+  twice a second, and never sees what's in them or what they're called.
+- **Automatic** goes by the date and your Mac's region, so July is winter in Australia.
 
 </details>
 
@@ -144,7 +163,7 @@ swift test
 Log what the app sees, and speed things up for testing:
 
 ```sh
-open --stdout /tmp/jungle.txt "build/Desktop Jungle.app" --args --debug -pretendOld YES -squirrelSeconds 10 -scenery ocean
+open --stdout /tmp/jungle.txt "build/Desktop Jungle.app" --args --debug -pretendOld YES -squirrelSeconds 10 -settleSeconds 5 -scenery ocean
 ```
 
 Get a picture of all the art without running the app:

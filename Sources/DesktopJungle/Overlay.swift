@@ -17,17 +17,19 @@ struct PlantItem: Equatable {
     var zoom: Double { frame.width / 64 }
 }
 
-/// A transparent, click-through window that sits just above the desktop icons
-/// and below every normal window. One per display.
-final class OverlayWindow: NSWindow {
+/// A transparent window that sits just above the desktop icons and below every
+/// normal window. One per display. Clicks go through it to Finder, except on the
+/// ground (see GroundPlay).
+final class OverlayWindow: NSPanel {
     let overlayView: OverlayView
 
     init(screen: NSScreen) {
         overlayView = OverlayView(screen: screen)
-        super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        super.init(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
+        hidesOnDeactivate = false
         ignoresMouseEvents = true
         isReleasedWhenClosed = false
         level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
@@ -35,6 +37,10 @@ final class OverlayWindow: NSWindow {
         setFrame(screen.frame, display: false)
         contentView = overlayView
     }
+
+    // Playing on the desktop never takes the keyboard from another app.
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
 }
 
 /// One layer per overgrown icon. Layers hold finished pictures, so nothing is
@@ -58,6 +64,14 @@ final class OverlayView: NSView {
     var isMoving: Bool { backdrop?.isMoving ?? false }
     /// How high the Dock reaches.
     private let floor: Double
+    private lazy var garden = Garden(store: .standard, display: "\(Int(bounds.width))x\(Int(bounds.height))")
+
+    // Playing with the ground
+    var visitors = true
+    /// Called with whether the pointer is still on something to play with.
+    var onPointer: (() -> Void)?
+    var groundMenu: (() -> NSMenu)?
+    private var pointer: CGPoint?
 
     init(screen: NSScreen) {
         screenFrame = screen.frame
@@ -102,7 +116,7 @@ final class OverlayView: NSView {
                 backdrop = nil
             }
             guard let icons else { return }
-            let shown = backdrop ?? Backdrop(scene, style, size: bounds.size, floor: floor, pixelsPerPoint: pixelsPerPoint)
+            let shown = backdrop ?? Backdrop(scene, style, size: bounds.size, floor: floor, pixelsPerPoint: pixelsPerPoint, garden: garden)
             shown.show(icons, place: local)
             if backdrop == nil { layer?.addSublayer(shown.back); layer?.addSublayer(shown.front); backdrop = shown }
         }
@@ -118,6 +132,42 @@ final class OverlayView: NSView {
             backdrop?.setMoving(seen && !ProcessInfo.processInfo.isLowPowerModeEnabled
                 && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         }
+    }
+
+    // MARK: Playing with the ground
+
+    /// Whether there's something to play with at this point on the screen.
+    func isPlayable(at screenPoint: CGPoint) -> Bool {
+        guard screenFrame.contains(screenPoint) else { return false }
+        return backdrop?.target(at: pt(screenPoint.x - screenFrame.minX, screenPoint.y - screenFrame.minY)) != nil
+    }
+
+    var hasGarden: Bool { !(backdrop.map { $0.garden[$0.scene].isEmpty } ?? true) }
+    func clearGarden() { if let b = backdrop { b.garden[b.scene] = []; b.showSprouts() } }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways], owner: self))
+    }
+
+    override func mouseMoved(with event: NSEvent) { moved(event) }
+    override func mouseDragged(with event: NSEvent) { moved(event) }
+    override func mouseExited(with event: NSEvent) { pointer = nil }
+    override func mouseDown(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        pointer = p
+        backdrop?.press(at: p, visitors: visitors, again: event.clickCount > 1)
+    }
+    override func menu(for event: NSEvent) -> NSMenu? { groundMenu?() }
+
+    private func moved(_ event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        if let pointer, hypot(p.x - pointer.x, p.y - pointer.y) < 200 { backdrop?.brush(from: pointer, to: p) }
+        pointer = p
+        if event.type == .mouseMoved { onPointer?() }
     }
 
     // MARK: Animation
