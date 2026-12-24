@@ -140,7 +140,7 @@ enum BackdropPainter {
         }
     }
 
-    private static func pumpkin(_ b: Brush, _ x: Double, _ y: Double, _ s: Double, _ style: ArtStyle) {
+    static func pumpkin(_ b: Brush, _ x: Double, _ y: Double, _ s: Double, _ style: ArtStyle) {
         let c: Shades = (.hex(0xFFB866), .hex(0xF08A3C), .hex(0xB8501F))
         b.stroke(shape { p in p.move(to: pt(x, y - s * 1.35)); p.addQuadCurve(to: pt(x + s * 0.28, y - s * 1.8), control: pt(x, y - s * 1.7)) }, .hex(0x4C7A38), s * 0.2)
         for d in [-0.62, 0.62, -0.32, 0.32, 0] { b.solid(CGPath(ellipseIn: CGRect(x: x + d * s - s * 0.42, y: y - s * 1.45, width: s * 0.84, height: s * 1.45), transform: nil), c, style) }

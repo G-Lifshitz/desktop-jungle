@@ -63,7 +63,7 @@ enum PlantPainter {
         }
         guard let small = Brush(size: box, origin: padding, scale: 1 / block) else { return nil }
         paint(small, plant, growth, style, scene, moment, bloom: bloom, fade: fade)
-        PixelArt.snap(small.ctx, to: scene.dressesFreshFiles ? PixelArt.wide : PixelArt.palette)
+        PixelArt.snap(small.ctx, to: scene == .jungle ? PixelArt.palette : PixelArt.wide)
         guard let snapped = small.image else { return nil }
         out.ctx.interpolationQuality = .none
         out.draw(snapped, x: -padding, y: -padding, size: box)
@@ -77,12 +77,20 @@ enum PlantPainter {
             switch scene {
             case .desert: DesertPainter.growth(b, plant, growth, style)
             case .ocean: OceanPainter.growth(b, plant, growth, style)
-            default: greenery(b, plant, growth, style)
+            case .snow: SeasonPainter.winter(b, plant, growth, style)
+            case .spring: SeasonPainter.spring(b, plant, growth, style)
+            case .autumn: SeasonPainter.autumn(b, plant, growth, style)
+            case .jungle: greenery(b, plant, growth, style)
             }
             b.ctx.setAlpha(1)
         }
-        if let bloom, scene == .ocean { OceanPainter.burst(b, plant, bloom, style) }
-        else if let bloom { flowers(b, plant, bloom, lush: growth.wild > 0.2, style) }
+        if let bloom {
+            switch scene {
+            case .ocean: OceanPainter.burst(b, plant, bloom, style)
+            case .snow: SeasonPainter.flurry(b, plant, bloom, style)
+            default: flowers(b, plant, bloom, lush: growth.wild > 0.2, style)
+            }
+        }
         if case .bloom(let t, true) = moment { Squirrel.leap(b, plant, style, scene, t: t) }
     }
 
@@ -104,6 +112,10 @@ enum PlantPainter {
         let dust = growth.dust, all = CGPath(rect: CGRect(x: 0, y: 0, width: 64, height: 64), transform: nil)
         if scene == .ocean {   // a film of algae
             b.fill(all, .rgb(70, 150, 130, 0.42 * dust))
+        } else if scene == .snow {   // frost
+            b.fill(all, [(0, .rgb(214, 234, 250, 0.5 * dust)), (1, .rgb(236, 247, 255, 0.78 * dust))], from: pt(0, 0), to: pt(0, 64))
+        } else if scene == .spring {   // pollen
+            b.fill(all, .rgb(232, 218, 120, 0.4 * dust))
         } else if style == .botanical {
             b.fill(all, [(0, .rgb(190, 174, 146, 0.82 * dust)), (0.5, .rgb(150, 136, 112, 0.5 * dust)), (1, .rgb(112, 100, 80, 0.42 * dust))], from: pt(0, 0), to: pt(0, 64))
         } else {
@@ -113,7 +125,7 @@ enum PlantPainter {
             let a = s.alpha * dust * 0.75
             b.circle(s.x, s.y, style == .pixel ? 1.1 : s.size, s.alpha > 0.5 ? .rgb(238, 228, 208, a) : .rgb(92, 80, 62, a))
         }
-        if growth.wild > 0, style == .botanical, !scene.dressesFreshFiles { b.fill(all, .rgb(14, 34, 16, 0.3 * growth.wild)) }
+        if growth.wild > 0, style == .botanical, scene == .jungle { b.fill(all, .rgb(14, 34, 16, 0.3 * growth.wild)) }
         b.ctx.setBlendMode(.destinationIn)
         b.draw(plant.shape.mask, x: 0, y: 0, size: 64)
         return b.image
@@ -163,7 +175,7 @@ enum PlantPainter {
 
     // MARK: Jungle
 
-    private static func web(_ b: Brush, _ w: Plant.Web, _ alpha: Double, _ style: ArtStyle) {
+    static func web(_ b: Brush, _ w: Plant.Web, _ alpha: Double, _ style: ArtStyle) {
         func at(_ i: Int, _ q: Double) -> CGPoint {
             let a = Double.pi / 2 - w.direction * w.rays[i]
             return pt(w.x + cos(a) * w.size * q, w.y + sin(a) * w.size * q)
@@ -180,11 +192,11 @@ enum PlantPainter {
         b.stroke(path, .rgb(255, 255, 255, (style == .botanical ? 0.72 : 0.9) * alpha), style == .pixel ? 1 : style == .botanical ? 0.5 : 0.8)
     }
 
-    private static func mushroom(_ b: Brush, _ m: Plant.Mushroom, _ grown: Double, _ style: ArtStyle) {
+    static func mushroom(_ b: Brush, _ m: Plant.Mushroom, _ grown: Double, _ style: ArtStyle, base: Double = 64) {
         guard grown > 0.02 else { return }
         let s = m.size, h = m.height
         b.isolated {
-            b.ctx.translateBy(x: m.x, y: 64); b.ctx.scaleBy(x: grown, y: grown)
+            b.ctx.translateBy(x: m.x, y: base); b.ctx.scaleBy(x: grown, y: grown)
             b.shadow(style != .pixel, blur: 2, drop: 1, alpha: 0.4)
             b.fill(shape { p in
                 p.move(to: pt(-s * 0.3, 1)); p.addQuadCurve(to: pt(-s * 0.22 + m.lean * 0.3, -h), control: pt(-s * 0.12, -h * 0.5))

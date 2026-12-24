@@ -155,6 +155,11 @@ final class ArtTests: XCTestCase {
                 func picture(_ days: Int, _ m: PlantPainter.Moment) -> CGImage? { PlantPainter.image(plant, days: days, style: style, scene: scene, scale: 2, moment: m) }
                 XCTAssertTrue(isEmpty(picture(120, .bloom(t: 1, squirrel: true))), "\(scene) \(style)")
                 XCTAssertEqual(isEmpty(picture(0, .still)), !scene.dressesFreshFiles, "\(scene) \(style)")
+                if scene != .jungle {
+                    for days in [14, 46, 120] {
+                        XCTAssertNotEqual(bytes(picture(days, .still)), bytes(PlantPainter.image(plant, days: days, style: style, scale: 2)), "\(scene) \(style) \(days): must not look like the jungle")
+                    }
+                }
                 XCTAssertNotEqual(bytes(picture(120, .peek(t: 0.5))), bytes(picture(120, .still)), "\(scene) \(style)")
             }
         }

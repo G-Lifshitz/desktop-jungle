@@ -30,6 +30,8 @@ enum Squirrel {
             switch scene {
             case .desert: DesertPainter.meerkat(b, style, blink: blink, sway: eating ? sin(t * 30) * 0.12 : 0)
             case .ocean: OceanPainter.crab(b, style, blink: blink, snap: eating ? 0.5 + 0.5 * sin(t * 90) : 0)
+            case .snow: SeasonPainter.penguin(b, style, blink: blink, flap: eating ? abs(sin(t * 60)) : 0)
+            case .spring: SeasonPainter.rabbit(b, style, blink: blink, nibble: eating ? sin(t * 150) : 0)
             default: sitting(b, style, nibble: eating ? sin(t * 150) : 0, flick: sin(t * 40) * 0.06, blink: blink)
             }
         }
@@ -49,6 +51,8 @@ enum Squirrel {
             switch scene {
             case .desert: DesertPainter.meerkat(b, style, blink: false, sway: 0)
             case .ocean: OceanPainter.crab(b, style, blink: false, snap: 1)
+            case .snow: SeasonPainter.penguin(b, style, blink: false, flap: 1)
+            case .spring: SeasonPainter.rabbit(b, style, blink: false, nibble: 0)
             default: running(b, style)
             }
         }

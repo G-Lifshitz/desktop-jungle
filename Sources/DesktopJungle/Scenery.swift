@@ -36,6 +36,8 @@ enum Scene: String, CaseIterable {
         switch self {
         case .desert: return "Meerkat"
         case .ocean: return "Crab"
+        case .snow: return "Penguin"
+        case .spring: return "Rabbit"
         default: return "Squirrel"
         }
     }

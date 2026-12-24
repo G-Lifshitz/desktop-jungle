@@ -35,9 +35,9 @@ overgrown in its own way.
 |---|---|---|
 | 🌿 **Jungle** | ferns, grass and fireflies | moss, vines and a squirrel |
 | 🌵 **Desert** | dunes, cacti and a tumbleweed | sand, cacti and a meerkat |
-| ❄️ **Snow** | falling snow, a snowman, snow on every icon | a jungle under the snow |
+| ❄️ **Snow** | falling snow, a snowman, snow on every icon | frost, icicles, fir trees and a penguin |
 | 🐠 **Ocean** | coral, bubbles and passing fish | seaweed, a reef and a crab |
-| 🍂 **Seasonal** | snow in winter, blossom in spring, ocean in summer, leaves in autumn | whatever fits the season |
+| 🍂 **Seasonal** | snow in winter, blossom in spring, ocean in summer, leaves in autumn | also cherry branches and a rabbit in spring, red creeper and a squirrel in autumn |
 
 ## Pick a style
 
