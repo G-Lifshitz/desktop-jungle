@@ -85,6 +85,130 @@ final class ArtTests: XCTestCase {
         XCTAssertTrue(layers().isEmpty)
     }
 
+    // MARK: Scenery
+
+    func testSeasonalFollowsTheCalendar() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        func scene(_ month: Int, south: Bool) throws -> Scene {
+            Scenery.seasonal.scene(on: try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: month, day: 15))), south: south)
+        }
+        XCTAssertEqual(try (1...12).map { try scene($0, south: false) },
+                       [.snow, .snow, .spring, .spring, .spring, .ocean, .ocean, .ocean, .autumn, .autumn, .autumn, .snow])
+        XCTAssertEqual(try scene(12, south: true), .ocean)
+        XCTAssertEqual(try scene(7, south: true), .snow)
+    }
+
+    func testChoicesAreRemembered() throws {
+        let name = "app.desktopjungle.tests", store = try XCTUnwrap(UserDefaults(suiteName: name))
+        store.removePersistentDomain(forName: name)
+        defer { store.removePersistentDomain(forName: name) }
+        let first = Settings(store: store)
+        XCTAssertEqual(first.scenery, .jungle)
+        var changes = 0
+        first.onChange = { changes += 1 }
+        first.scenery = .ocean; first.style = .pixel; first.visitors = false
+        XCTAssertEqual(changes, 3)
+        let second = Settings(store: store)
+        XCTAssertEqual(second.scenery, .ocean); XCTAssertEqual(second.style, .pixel); XCTAssertFalse(second.visitors)
+    }
+
+    func testSceneryComesAndGoesWithoutTouchingPlants() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first), view = OverlayView(screen: screen)
+        view.items = [item(100, 200, 120, Plant(seed: 5, shape: .stack))]
+        let icon = BackdropIcon(id: "file/a", frame: CGRect(x: 100, y: 200, width: 64, height: 64), shape: .stack)
+        for scene in Scene.allCases {
+            view.setBackdrop([icon], scene: scene, style: .botanical)
+            XCTAssertEqual(view.layer?.sublayers?.count, 3, "\(scene)")
+        }
+        view.setBackdrop(nil, scene: .snow, style: .botanical)
+        XCTAssertEqual(view.layer?.sublayers?.count, 1)
+    }
+
+    func testNothingMovesWhileTheDesktopIsHidden() throws {
+        try XCTSkipIf(ProcessInfo.processInfo.isLowPowerModeEnabled || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        let view = OverlayView(screen: try XCTUnwrap(NSScreen.screens.first))
+        for scene in Scene.allCases {
+            view.setBackdrop([], scene: scene, style: .botanical)
+            XCTAssertFalse(view.isMoving, "\(scene): not on screen yet")
+            view.updateMotion(visible: true)
+            XCTAssertTrue(view.isMoving, "\(scene)")
+            view.updateMotion(visible: false)
+            XCTAssertFalse(view.isMoving, "\(scene)")
+        }
+    }
+
+    func testWhateverLandsOnAnIconLeavesItReadable() throws {
+        for style in ArtStyle.allCases {
+            for scene in Scene.allCases where BackdropPainter.hasTopping(scene) {
+                let image = try XCTUnwrap(BackdropPainter.topping(scene, .stack, seed: 3, style: style, scale: 2))
+                XCTAssertFalse(isEmpty(image))
+                let data = try XCTUnwrap(bytes(image)), p = SnowPainter.padding
+                XCTAssertEqual(data[Int((40 + p) * 2) * image.bytesPerRow + Int((32 + p) * 2) * 4 + 3], 0, "\(scene) \(style)")
+            }
+        }
+    }
+
+    func testEverySceneryClearsUpAfterABloom() {
+        let plant = Plant(seed: 5, shape: .stack)
+        for style in ArtStyle.allCases {
+            for scene in Scene.allCases {
+                func picture(_ days: Int, _ m: PlantPainter.Moment) -> CGImage? { PlantPainter.image(plant, days: days, style: style, scene: scene, scale: 2, moment: m) }
+                XCTAssertTrue(isEmpty(picture(120, .bloom(t: 1, squirrel: true))), "\(scene) \(style)")
+                XCTAssertEqual(isEmpty(picture(0, .still)), !scene.dressesFreshFiles, "\(scene) \(style)")
+                XCTAssertNotEqual(bytes(picture(120, .peek(t: 0.5))), bytes(picture(120, .still)), "\(scene) \(style)")
+            }
+        }
+    }
+
+    /// Set JUNGLE_SCENERY to a folder to get a picture of every scenery in every style.
+    func testSceneryPictures() throws {
+        guard let folder = ProcessInfo.processInfo.environment["JUNGLE_SCENERY"] else { throw XCTSkip("no JUNGLE_SCENERY") }
+        let w = 1000.0, h = 360.0, k = 1.5
+        let small = try XCTUnwrap(Brush(size: 64, scale: 2)); BackdropPainter.folder(small)
+        let icon = try XCTUnwrap(small.image), shape = try XCTUnwrap(IconShape(icon))
+        for scene in Scene.allCases {
+            let out = try XCTUnwrap(Brush(width: w, height: h * 3, scale: k))
+            out.fill(CGPath(rect: CGRect(x: 0, y: 0, width: w, height: h * 3), transform: nil), .hex(scene == .ocean ? 0x2F86B4 : 0x6E86A6))
+            for (row, style) in ArtStyle.allCases.enumerated() {
+                let stage = Backdrop(scene, style, size: CGSize(width: w, height: h), floor: 20, pixelsPerPoint: k), top = Double(row) * h
+                func paint(_ l: CALayer) {
+                    if let c = l.contents, !l.isHidden { out.draw(c as! CGImage, x: l.frame.minX, y: top + h - l.frame.maxY, width: l.frame.width, height: l.frame.height) }
+                    l.sublayers?.forEach(paint)
+                }
+                let moments: [(Int, PlantPainter.Moment)] = [(0, .still), (14, .still), (46, .still), (130, .still), (130, .peek(t: 0.45)), (130, .bloom(t: 0.45, squirrel: true))]
+                let frames = moments.indices.map { CGRect(x: 60 + Double($0) * 155, y: 90, width: 84, height: 84) }
+                stage.show(frames.enumerated().map { BackdropIcon(id: "\($0)", frame: $1, shape: shape) }) { CGRect(x: $0.minX, y: h - $0.maxY, width: $0.width, height: $0.height) }
+                for f in frames { out.draw(icon, x: f.minX, y: top + f.minY, size: 84) }
+                paint(stage.back)
+                for (i, (days, moment)) in moments.enumerated() {
+                    let z = 84 / 64.0, art = try XCTUnwrap(PlantPainter.image(Plant(seed: UInt32(40 + i), shape: shape), days: days, style: style, scene: scene, scale: z * k, moment: moment))
+                    out.draw(art, x: frames[i].minX - 48 * z, y: top + frames[i].minY - 48 * z, size: PlantPainter.box * z)
+                }
+                paint(stage.front)
+                if scene == .ocean { for (i, f) in OceanPainter.Fish.allCases.enumerated() { out.draw(BackdropPainter.fish(f, style, scale: 1.5 * k)!, x: 330 + Double(i) * 90, y: top + 240, width: 60, height: 48) } }
+                if scene == .desert { out.draw(BackdropPainter.tumbleweed(style, scale: 1.6 * k)!, x: 430, y: top + 262, width: 51, height: 51) }
+            }
+            try NSBitmapImageRep(cgImage: XCTUnwrap(out.image)).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: folder + "/\(scene).png"))
+        }
+    }
+
+    /// Set JUNGLE_SETTINGS to a path to get a picture of the settings window.
+    func testSettingsPicture() throws {
+        guard let path = ProcessInfo.processInfo.environment["JUNGLE_SETTINGS"] else { throw XCTSkip("no JUNGLE_SETTINGS") }
+        let name = "app.desktopjungle.tests.picture", store = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { store.removePersistentDomain(forName: name) }
+        let window = SettingsWindow(settings: Settings(store: store))
+        window.appearance = NSAppearance(named: .darkAqua)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        let view = try XCTUnwrap(window.contentView), rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.effectiveAppearance.performAsCurrentDrawingAppearance {
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            NSColor.windowBackgroundColor.setFill(); view.bounds.fill()
+        }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
+    }
+
     /// Set JUNGLE_SHEET to a path to get a picture of all the art, for looking at.
     func testContactSheet() throws {
         guard let path = ProcessInfo.processInfo.environment["JUNGLE_SHEET"] else { throw XCTSkip("no JUNGLE_SHEET") }
@@ -114,20 +238,10 @@ final class ArtTests: XCTestCase {
         try NSBitmapImageRep(cgImage: ctx.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
     }
 
-    /// A plain blue folder, drawn here so no macOS artwork ends up in the pictures.
-    private func folder(_ b: Brush) {
-        let back = CGMutablePath()
-        back.addRoundedRect(in: CGRect(x: 3, y: 11, width: 28, height: 20), cornerWidth: 4, cornerHeight: 4)
-        back.addRoundedRect(in: CGRect(x: 3, y: 16, width: 58, height: 38), cornerWidth: 4, cornerHeight: 4)
-        b.fill(back, .hex(0x2F86C4))
-        let front = CGPath(roundedRect: CGRect(x: 3, y: 21, width: 58, height: 34), cornerWidth: 4, cornerHeight: 4, transform: nil)
-        b.fill(front, [(0, .hex(0x8AD4F7)), (1, .hex(0x4AA6DE))], from: pt(0, 21), to: pt(0, 55))
-    }
-
     /// Set JUNGLE_ICON to a path to draw the app icon (see scripts/make-icon.sh).
     func testAppIcon() throws {
         guard let path = ProcessInfo.processInfo.environment["JUNGLE_ICON"] else { throw XCTSkip("no JUNGLE_ICON") }
-        let small = try XCTUnwrap(Brush(size: 64, scale: 2)); folder(small)
+        let small = try XCTUnwrap(Brush(size: 64, scale: 2)); BackdropPainter.folder(small)
         let plant = Plant(seed: 44, shape: try XCTUnwrap(IconShape(try XCTUnwrap(small.image))))
 
         // Apple's grid: an 824 tile centred on 1024.
@@ -136,7 +250,7 @@ final class ArtTests: XCTestCase {
         icon.shadow(true, blur: 24, drop: 10, alpha: 0.35); icon.fill(tile, .hex(0x1F6B4A)); icon.shadow(false)
         icon.fill(tile, [(0, .hex(0xBFEBC4)), (1, .hex(0x2F9C6B))], from: pt(0, 100), to: pt(0, 924))
         let x = 512 - 32 * zoom, y = 330.0
-        icon.isolated { icon.ctx.translateBy(x: x, y: y); icon.ctx.scaleBy(x: zoom, y: zoom); folder(icon) }
+        icon.isolated { icon.ctx.translateBy(x: x, y: y); icon.ctx.scaleBy(x: zoom, y: zoom); BackdropPainter.folder(icon) }
         let art = try XCTUnwrap(PlantPainter.image(plant, days: 150, style: .paper, scale: zoom, moment: .peek(t: 0.3)))
         icon.draw(art, x: x - PlantPainter.padding * zoom, y: y - PlantPainter.padding * zoom, size: PlantPainter.box * zoom)
         try NSBitmapImageRep(cgImage: XCTUnwrap(icon.image)).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
@@ -146,7 +260,7 @@ final class ArtTests: XCTestCase {
     /// shared (see scripts/make-icon.sh). GitHub wants 1280 x 640.
     func testSocialPreview() throws {
         guard let path = ProcessInfo.processInfo.environment["JUNGLE_SOCIAL"] else { throw XCTSkip("no JUNGLE_SOCIAL") }
-        let small = try XCTUnwrap(Brush(size: 64, scale: 2)); folder(small)
+        let small = try XCTUnwrap(Brush(size: 64, scale: 2)); BackdropPainter.folder(small)
         let shape = try XCTUnwrap(IconShape(try XCTUnwrap(small.image)))
         let b = try XCTUnwrap(Brush(size: 1280, scale: 1))
         b.fill(CGPath(rect: CGRect(x: 0, y: 0, width: 1280, height: 640), transform: nil),
@@ -155,7 +269,7 @@ final class ArtTests: XCTestCase {
         func file(_ days: Int, _ x: Double, _ y: Double, _ zoom: Double, seed: UInt32, _ moment: PlantPainter.Moment = .still) throws {
             b.isolated {
                 b.ctx.translateBy(x: x, y: y); b.ctx.scaleBy(x: zoom, y: zoom)
-                folder(b)
+                BackdropPainter.folder(b)
             }
             let art = try XCTUnwrap(PlantPainter.image(Plant(seed: seed, shape: shape), days: days, style: .botanical, scale: zoom, moment: moment))
             b.draw(art, x: x - PlantPainter.padding * zoom, y: y - PlantPainter.padding * zoom, size: PlantPainter.box * zoom)

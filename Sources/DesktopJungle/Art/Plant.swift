@@ -23,11 +23,13 @@ final class Plant {
     struct Web { let x, y, size, direction: Double; let rays: [Double] }
     struct SquirrelSpot { let x, y: Double; let facesRight: Bool }
 
+    let seed: UInt32
     let shape: IconShape
     let specks: [Speck], fluff: [Fluff], moss: [Moss], sprouts: [Sprout], vines: [Vine]
     let mushrooms: [Mushroom], flowers: [Flower], petals: [Petal], web: Web, squirrel: SquirrelSpot
 
     init(seed: UInt32, shape: IconShape) {
+        self.seed = seed
         self.shape = shape
         var r = SeededRandom(seed)
         let L = shape.left, R = shape.right, edge = shape.edge

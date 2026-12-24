@@ -6,10 +6,11 @@ struct PlantItem: Equatable {
     let frame: CGRect
     let days: Int
     let style: ArtStyle
+    var scene = Scene.jungle
     let plant: Plant
 
     static func == (a: PlantItem, b: PlantItem) -> Bool {
-        a.id == b.id && a.frame == b.frame && a.days == b.days && a.style == b.style && a.plant === b.plant
+        a.id == b.id && a.frame == b.frame && a.days == b.days && a.style == b.style && a.scene == b.scene && a.plant === b.plant
     }
 
     /// Icon points per art point; art is drawn for a 64-point icon.
@@ -53,11 +54,16 @@ final class OverlayView: NSView {
     private var layers: [String: CALayer] = [:]
     private var performances: [Performance] = []
     private var timer: Timer?
+    private var backdrop: Backdrop?
+    var isMoving: Bool { backdrop?.isMoving ?? false }
+    /// How high the Dock reaches.
+    private let floor: Double
 
     init(screen: NSScreen) {
         screenFrame = screen.frame
         mainHeight = NSScreen.screens.first?.frame.height ?? screen.frame.height
         pixelsPerPoint = screen.backingScaleFactor
+        floor = max(0, screen.visibleFrame.minY - screen.frame.minY)
         super.init(frame: CGRect(origin: .zero, size: screen.frame.size))
         wantsLayer = true
     }
@@ -80,9 +86,37 @@ final class OverlayView: NSView {
                 place(layer, item)
                 // Dragging an icon only moves its plant.
                 let was = before[item.id]
-                let sameArt = was.map { $0.plant === item.plant && $0.days == item.days && $0.style == item.style && $0.zoom == item.zoom } ?? false
+                let sameArt = was.map { $0.plant === item.plant && $0.days == item.days && $0.style == item.style && $0.scene == item.scene && $0.zoom == item.zoom } ?? false
                 if !sameArt || layer.contents == nil { layer.contents = isOnScreen(item) ? picture(item) : nil }
             }
+        }
+    }
+
+    // MARK: Scenery
+
+    /// nil icons means no scenery at all.
+    func setBackdrop(_ icons: [BackdropIcon]?, scene: Scene, style: ArtStyle) {
+        withoutAnimation {
+            if icons == nil || backdrop?.scene != scene || backdrop?.style != style {
+                backdrop.map { $0.back.removeFromSuperlayer(); $0.front.removeFromSuperlayer() }
+                backdrop = nil
+            }
+            guard let icons else { return }
+            let shown = backdrop ?? Backdrop(scene, style, size: bounds.size, floor: floor, pixelsPerPoint: pixelsPerPoint)
+            shown.show(icons, place: local)
+            if backdrop == nil { layer?.addSublayer(shown.back); layer?.addSublayer(shown.front); backdrop = shown }
+        }
+        updateMotion()
+    }
+
+    /// Things only move while the desktop can be seen, and not when macOS is asked
+    /// to save power or keep still.
+    func updateMotion(visible: Bool? = nil) {
+        // For recording: open … --args -moveUnseen YES
+        let seen = visible ?? window?.occlusionState.contains(.visible) ?? false || UserDefaults.standard.bool(forKey: "moveUnseen")
+        withoutAnimation {
+            backdrop?.setMoving(seen && !ProcessInfo.processInfo.isLowPowerModeEnabled
+                && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         }
     }
 
@@ -137,7 +171,7 @@ final class OverlayView: NSView {
     // MARK: Layers
 
     private func picture(_ item: PlantItem, _ moment: PlantPainter.Moment = .still) -> CGImage? {
-        PlantPainter.image(item.plant, days: item.days, style: item.style, scale: item.zoom * pixelsPerPoint, moment: moment)
+        PlantPainter.image(item.plant, days: item.days, style: item.style, scene: item.scene, scale: item.zoom * pixelsPerPoint, moment: moment)
     }
 
     private func addLayer() -> CALayer {
@@ -149,10 +183,12 @@ final class OverlayView: NSView {
 
     private func artFrame(_ item: PlantItem) -> CGRect {
         let pad = PlantPainter.padding * item.zoom
-        // Global top-left coordinates to this view's bottom-left ones.
-        return CGRect(x: item.frame.minX - screenFrame.minX,
-                      y: mainHeight - item.frame.maxY - screenFrame.minY,
-                      width: item.frame.width, height: item.frame.height).insetBy(dx: -pad, dy: -pad)
+        return local(item.frame).insetBy(dx: -pad, dy: -pad)
+    }
+
+    /// Global top-left coordinates to this view's bottom-left ones.
+    private func local(_ frame: CGRect) -> CGRect {
+        CGRect(x: frame.minX - screenFrame.minX, y: mainHeight - frame.maxY - screenFrame.minY, width: frame.width, height: frame.height)
     }
 
     private func place(_ layer: CALayer, _ item: PlantItem) { layer.frame = artFrame(item) }

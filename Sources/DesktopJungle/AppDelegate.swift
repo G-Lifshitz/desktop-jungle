@@ -23,8 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var welcome: WelcomeWindow?
 
     private var enabled = true
-    private var style = ArtStyle(rawValue: UserDefaults.standard.string(forKey: "artStyle") ?? "") ?? .botanical
-    private var squirrelsAllowed = UserDefaults.standard.object(forKey: "squirrels") as? Bool ?? true
+    private let settings = Settings()
+    private var settingsWindow: SettingsWindow?
     private var squirrelTimer: Timer?
 
     private lazy var shapes = IconShapeStore { [weak self] in self?.render() }
@@ -57,10 +57,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         statusItem.menu = menu
         rebuildWindows()
+        settings.onChange = { [weak self] in self?.scheduleSquirrel(); self?.render() }
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(screensChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
+
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(updateMotion), name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(updateMotion), name: .NSProcessInfoPowerStateDidChange, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(updateMotion), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
 
         // For testing: open … --args -pretendOld YES -squirrelSeconds 10
         scanner.demoAges = UserDefaults.standard.bool(forKey: "pretendOld")
@@ -214,7 +222,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func bloom(_ item: PlantItem) {
-        let squirrel = squirrelsAllowed && Growth(days: item.days).hidesSquirrel
+        let squirrel = settings.visitors && Growth(days: item.days).hidesSquirrel
         windows.forEach { $0.overlayView.play(.bloom(squirrel: squirrel), item) }
     }
 
@@ -228,24 +236,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         let ids = Set(placements.map(\.id))
         plants = plants.filter { ids.contains($0.key) }
-        for w in windows { w.overlayView.items = enabled ? items : [] }
+        let dressed = enabled && started ? placements.compactMap(backdropIcon) : nil
+        for w in windows {
+            w.overlayView.items = enabled ? items : []
+            w.overlayView.setBackdrop(dressed, scene: scene, style: settings.style)
+        }
     }
 
-    /// nil when nothing grows there: a fresh file, a disk, an expanded stack, or
+    /// Power changes can arrive on any thread.
+    @objc private func updateMotion() {
+        DispatchQueue.main.async { [weak self] in
+            self?.windows.forEach { $0.overlayView.updateMotion() }
+            self?.printState()
+        }
+    }
+
+    private var scene: Scene { settings.scenery.scene() }
+
+    /// The scenery is for everything, however recently it was used.
+    private func backdropIcon(_ p: IconPlacement) -> BackdropIcon? {
+        guard let file = members(of: p).first, let shape = shape(of: p, file) else { return nil }
+        return BackdropIcon(id: p.id, frame: p.frame, shape: shape)
+    }
+
+    /// nil until the icon's outline has loaded.
+    private func shape(of p: IconPlacement, _ file: DesktopFile) -> IconShape? {
+        if p.kind == .stack { return .stack }
+        return shapes.shape(for: scanner.desktopURL.appendingPathComponent(file.name), version: file.lastTouched)
+    }
+
+    /// nil when nothing grows there: a fresh file (in most sceneries), a disk, an expanded stack, or
     /// an icon whose outline hasn't loaded yet.
     private func plantItem(_ p: IconPlacement) -> PlantItem? {
         // A stack looks as bad as the most neglected file inside it.
-        guard let file = members(of: p).max(by: { $0.daysIgnored < $1.daysIgnored }), file.stage > .fresh else { return nil }
-        let shape: IconShape
-        if p.kind == .stack {
-            shape = .stack
-        } else {
-            let url = scanner.desktopURL.appendingPathComponent(file.name)
-            guard let loaded = shapes.shape(for: url, version: file.lastTouched) else { return nil }
-            shape = loaded
-        }
+        guard let file = members(of: p).max(by: { $0.daysIgnored < $1.daysIgnored }), file.stage > .fresh || scene.dressesFreshFiles,
+              let shape = shape(of: p, file) else { return nil }
         if plants[p.id]?.shape !== shape { plants[p.id] = Plant(seed: stableHash(p.name), shape: shape) }
-        return plants[p.id].map { PlantItem(id: p.id, frame: p.frame, days: file.daysIgnored, style: style, plant: $0) }
+        return plants[p.id].map { PlantItem(id: p.id, frame: p.frame, days: file.daysIgnored, style: settings.style, scene: scene, plant: $0) }
     }
 
     // MARK: Squirrel
@@ -253,7 +280,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// One squirrel every few minutes, at an unpredictable moment.
     private func scheduleSquirrel() {
         squirrelTimer?.invalidate(); squirrelTimer = nil
-        guard enabled, started, squirrelsAllowed else { return }
+        guard enabled, started, settings.visitors else { return }
         let fixed = UserDefaults.standard.double(forKey: "squirrelSeconds")
         let timer = Timer(timeInterval: fixed > 0 ? fixed : .random(in: 180...480), repeats: false) { [weak self] _ in
             if !ProcessInfo.processInfo.isLowPowerModeEnabled { self?.showSquirrel(anywhere: false) }
@@ -304,15 +331,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(item("Show Jungle", #selector(toggleEnabled), state: enabled))
         menu.addItem(.separator())
-        for s in ArtStyle.allCases {
-            let mi = item(s.title, #selector(pickStyle(_:)), state: s == style)
-            mi.representedObject = s.rawValue
-            menu.addItem(mi)
-        }
+        menu.addItem(choices("Scenery", Scenery.allCases.map { ($0.title, $0.rawValue, $0 == settings.scenery) }, #selector(pickScenery(_:))))
+        menu.addItem(choices("Style", ArtStyle.allCases.map { ($0.title, $0.rawValue, $0 == settings.style) }, #selector(pickStyle(_:))))
+        menu.addItem(item("Settings…", #selector(showSettings), key: ","))
         menu.addItem(.separator())
-        menu.addItem(item("Squirrels", #selector(toggleSquirrels), state: squirrelsAllowed))
-        let call = item("Call a Squirrel", #selector(callSquirrel))
-        if squirrelHomes.isEmpty { call.action = nil; call.toolTip = "Squirrels need a file ignored for three months" }
+        let call = item("Call a \(scene.visitor)", #selector(callSquirrel))
+        if squirrelHomes.isEmpty { call.action = nil; call.toolTip = "\(scene.visitor)s need a file ignored for three months" }
         menu.addItem(call)
         menu.addItem(.separator())
         menu.addItem(item("Pretend Everything Is Old", #selector(toggleDemo), state: scanner.demoAges))
@@ -320,14 +344,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Refresh Now", #selector(refreshNow), key: "r"))
         menu.addItem(item("Copy Debug Info", #selector(copyDebug)))
         menu.addItem(.separator())
-        let login = item("Open at Login", #selector(toggleLogin), state: LoginItem.isOn)
-        if !LoginItem.isInstalled && !LoginItem.isOn {
-            login.action = nil
-            login.toolTip = "Move Desktop Jungle to your Applications folder first"
-        }
-        menu.addItem(login)
         menu.addItem(item("Welcome Window…", #selector(showWelcome)))
         menu.addItem(item("Quit Desktop Jungle", #selector(quit), key: "q"))
+    }
+
+    private func choices(_ title: String, _ list: [(String, String, Bool)], _ action: Selector) -> NSMenuItem {
+        let parent = NSMenuItem(title: title, action: nil, keyEquivalent: ""), menu = NSMenu()
+        for (name, value, on) in list {
+            let mi = item(name, action, state: on)
+            mi.representedObject = value
+            menu.addItem(mi)
+        }
+        parent.submenu = menu
+        return parent
     }
 
     private func item(_ title: String, _ action: Selector, state: Bool? = nil, key: String = "") -> NSMenuItem {
@@ -352,8 +381,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         render()
     }
 
-    @objc private func toggleLogin() { LoginItem.set(!LoginItem.isOn) }
-
     @objc private func toggleDemo() { setDemo(!scanner.demoAges) }
 
     private func setDemo(_ on: Bool) {
@@ -363,19 +390,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func pickStyle(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String, let picked = ArtStyle(rawValue: raw) else { return }
-        style = picked
-        UserDefaults.standard.set(raw, forKey: "artStyle")
-        render()
+        (sender.representedObject as? String).flatMap(ArtStyle.init).map { settings.style = $0 }
     }
 
-    @objc private func toggleSquirrels() {
-        squirrelsAllowed.toggle()
-        UserDefaults.standard.set(squirrelsAllowed, forKey: "squirrels")
-        scheduleSquirrel()
+    @objc private func pickScenery(_ sender: NSMenuItem) {
+        (sender.representedObject as? String).flatMap(Scenery.init).map { settings.scenery = $0 }
     }
 
-    @objc private func previewBloom() { items.forEach(bloom) }
+    @objc private func showSettings() {
+        let window = settingsWindow ?? SettingsWindow(settings: settings)
+        settingsWindow = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func previewBloom() { items.filter { Growth(days: $0.days).dust > 0 }.forEach(bloom) }
 
     @objc private func refreshNow() { refresh() }
 
@@ -395,7 +424,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func debugText() -> String {
-        var lines = ["Source: \(activeSource)", "Stacks grouped by: \(stacksGroupedBy ?? "off")"]
+        var lines = ["Source: \(activeSource)", "Stacks grouped by: \(stacksGroupedBy ?? "off")",
+                     "Scenery: \(settings.scenery) (\(scene)), moving: \(windows.map(\.overlayView.isMoving))"]
         if let lastError { lines.append("Error: \(lastError.localizedDescription)") }
         for s in NSScreen.screens {
             lines.append("Screen \(s.localizedName): frame=\(s.frame) scale=\(s.backingScaleFactor)")

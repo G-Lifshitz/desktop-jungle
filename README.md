@@ -26,6 +26,19 @@ A tiny Mac menu bar app that lets nature reclaim your messy desktop.
 It only draws on top of the desktop. You can click straight through the plants, and
 your files are never changed.
 
+## Pick a scenery
+
+Open **Settings…** in the 🌿 menu. Each one dresses the whole desktop, and old files get
+overgrown in its own way.
+
+| | On your desktop | In files you ignore |
+|---|---|---|
+| 🌿 **Jungle** | ferns, grass and fireflies | moss, vines and a squirrel |
+| 🌵 **Desert** | dunes, cacti and a tumbleweed | sand, cacti and a meerkat |
+| ❄️ **Snow** | falling snow, a snowman, snow on every icon | a jungle under the snow |
+| 🐠 **Ocean** | coral, bubbles and passing fish | seaweed, a reef and a crab |
+| 🍂 **Seasonal** | snow in winter, blossom in spring, ocean in summer, leaves in autumn | whatever fits the season |
+
 ## Pick a style
 
 | | Dust → moss → jungle → bloom |
@@ -76,13 +89,13 @@ A welcome window explains the two permissions it needs:
 
 <br>
 
-Turn off **Open at Login** in the 🌿 menu, quit, and move the app to the Trash.
+Turn off **Open at login** in Settings, quit, and move the app to the Trash.
 
 </details>
 
 ## Things to try
 
-- 🐿️ **Call a Squirrel** if you can't wait for one. They visit jungle files every 3 to 8 minutes.
+- 🐿️ **Call a Squirrel** if you can't wait for one. They visit jungle files every 3 to 8 minutes. Other sceneries send their own animal.
 - 🕰️ **Pretend Everything Is Old** to see a jungle on a tidy desktop.
 - 🌸 **Preview Bloom** to make everything flower without touching a file.
 
@@ -110,8 +123,9 @@ All of them are in the 🌿 menu.
   from the file's name and its icon's outline; `PlantPainter` draws it at a given
   age and style. Finished pictures are kept, so nothing is redrawn unless a plant
   changes or something is animating.
-- **Squirrels** only appear where the desktop is visible, and not in Low Power Mode
+- **Moving things** only move while the desktop is visible, and not in Low Power Mode
   or with Reduce Motion on. Disks and servers get no plants.
+- **Seasonal** goes by the date and your Mac's region, so July is winter in Australia.
 
 </details>
 
@@ -130,7 +144,7 @@ swift test
 Log what the app sees, and speed things up for testing:
 
 ```sh
-open --stdout /tmp/jungle.txt "build/Desktop Jungle.app" --args --debug -pretendOld YES -squirrelSeconds 10
+open --stdout /tmp/jungle.txt "build/Desktop Jungle.app" --args --debug -pretendOld YES -squirrelSeconds 10 -scenery ocean
 ```
 
 Get a picture of all the art without running the app:

@@ -42,6 +42,8 @@ extension CGColor {
     }
 }
 
+typealias Shades = (light: CGColor, main: CGColor, dark: CGColor)
+
 /// Thin drawing layer over a bitmap context with a top-left origin, measured in
 /// "art points": an icon is always 64 across, whatever size Finder shows it.
 struct Brush {
@@ -51,11 +53,14 @@ struct Brush {
 
     /// `size` in art points; `origin` is where (0,0) of the drawing sits.
     init?(size: Double, origin: Double = 0, scale: Double) {
-        let px = Int((size * scale).rounded(.up))
-        guard px > 0, let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let ctx = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: px * 4,
+        self.init(width: size, height: size, origin: origin, scale: scale)
+    }
+    init?(width: Double, height: Double, origin: Double = 0, scale: Double) {
+        let w = Int((width * scale).rounded(.up)), h = Int((height * scale).rounded(.up))
+        guard w > 0, h > 0, let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                                   space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        ctx.translateBy(x: 0, y: CGFloat(px))
+        ctx.translateBy(x: 0, y: CGFloat(h))
         ctx.scaleBy(x: scale, y: -scale)
         ctx.translateBy(x: origin, y: origin)
         self.ctx = ctx
@@ -83,6 +88,19 @@ struct Brush {
             ctx.drawLinearGradient(g, start: from, end: to, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         }
     }
+    /// A solid thing in the given style: shaded, cut from paper, or flat for pixels.
+    func solid(_ path: CGPath, _ c: Shades, _ style: ArtStyle) {
+        shadow(style != .pixel, blur: 1.8, drop: 1, alpha: 0.38)
+        fill(path, c.main)
+        shadow(false)
+        guard style != .pixel else { return }
+        let r = path.boundingBox
+        if style == .botanical {
+            fill(path, [(0, c.light), (0.5, c.main), (1, c.dark)], from: pt(r.minX + r.width * 0.2, r.minY), to: pt(r.minX + r.width * 0.55, r.maxY))
+        } else {
+            isolated { ctx.addPath(path); ctx.clip(); fill(CGPath(rect: CGRect(x: r.minX, y: r.minY, width: r.width * 0.42, height: r.height), transform: nil), .rgb(255, 255, 255, 0.16)) }
+        }
+    }
     func circle(_ x: Double, _ y: Double, _ r: Double, _ color: CGColor) { oval(x, y, r, r, color) }
     func oval(_ x: Double, _ y: Double, _ rx: Double, _ ry: Double, _ color: CGColor) {
         ctx.setFillColor(color); ctx.fillEllipse(in: CGRect(x: x - rx, y: y - ry, width: rx * 2, height: ry * 2))
@@ -92,13 +110,19 @@ struct Brush {
         ctx.addPath(path); ctx.strokePath()
     }
     /// Draws an image the right way up despite the flipped context.
-    func draw(_ image: CGImage, x: Double, y: Double, size: Double) {
+    func draw(_ image: CGImage, x: Double, y: Double, size: Double) { draw(image, x: x, y: y, width: size, height: size) }
+    func draw(_ image: CGImage, x: Double, y: Double, width: Double, height: Double) {
         isolated {
-            ctx.translateBy(x: x, y: y + size); ctx.scaleBy(x: 1, y: -1)
-            ctx.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
+            ctx.translateBy(x: x, y: y + height); ctx.scaleBy(x: 1, y: -1)
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         }
     }
 }
 
 func shape(_ build: (CGMutablePath) -> Void) -> CGPath { let p = CGMutablePath(); build(p); return p }
 func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
+
+extension CGMutablePath {
+    /// Starts the path or goes on with it.
+    func begin(_ first: Bool, _ p: CGPoint) { if first { move(to: p) } else { addLine(to: p) } }
+}

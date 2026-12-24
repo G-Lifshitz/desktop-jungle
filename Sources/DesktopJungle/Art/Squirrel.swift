@@ -1,12 +1,13 @@
 import CoreGraphics
 import Foundation
 
-/// The squirrel that lives in jungle files. Drawn facing left, standing on (0,0).
+/// The squirrel that lives in jungle files; other sceneries send their own animal
+/// through the same moves. Drawn facing left, standing on (0,0).
 enum Squirrel {
     static let peekDuration: TimeInterval = 5
 
     /// Pops up from behind the icon, looks around, eats an acorn, ducks away.
-    static func peek(_ b: Brush, _ plant: Plant, _ style: ArtStyle, t: Double) {
+    static func peek(_ b: Brush, _ plant: Plant, _ style: ArtStyle, _ scene: Scene, t: Double) {
         // Ears and eyes first, a cautious pause, then all the way up.
         let up = popOut(t / 0.07) * 0.72 + (t < 0.24 ? 0 : popOut((t - 0.24) / 0.08) * 0.28)
         let rise = up * (1 - easeOut((t - 0.9) / 0.07))
@@ -26,12 +27,16 @@ enum Squirrel {
             b.ctx.clip()
             b.ctx.translateBy(x: plant.squirrel.x, y: plant.squirrel.y + 3 + (1 - rise) * 33)
             if plant.squirrel.facesRight != looksBack { b.ctx.scaleBy(x: -1, y: 1) }
-            sitting(b, style, nibble: eating ? sin(t * 150) : 0, flick: sin(t * 40) * 0.06, blink: blink)
+            switch scene {
+            case .desert: DesertPainter.meerkat(b, style, blink: blink, sway: eating ? sin(t * 30) * 0.12 : 0)
+            case .ocean: OceanPainter.crab(b, style, blink: blink, snap: eating ? 0.5 + 0.5 * sin(t * 90) : 0)
+            default: sitting(b, style, nibble: eating ? sin(t * 150) : 0, flick: sin(t * 40) * 0.06, blink: blink)
+            }
         }
     }
 
     /// Bolts out sideways when its jungle is cleared.
-    static func leap(_ b: Brush, _ plant: Plant, _ style: ArtStyle, t: Double) {
+    static func leap(_ b: Brush, _ plant: Plant, _ style: ArtStyle, _ scene: Scene, t: Double) {
         let q = (t - 0.05) / 0.42
         guard q > 0, q < 1 else { return }
         let dir: Double = plant.squirrel.x > 32 ? 1 : -1
@@ -41,7 +46,11 @@ enum Squirrel {
             b.ctx.translateBy(x: start.x + travel * q, y: start.y - 4 - 78 * q + 118 * q * q)
             b.ctx.rotate(by: dir * (-0.6 + 1.4 * q))
             if dir > 0 { b.ctx.scaleBy(x: -1, y: 1) }
-            running(b, style)
+            switch scene {
+            case .desert: DesertPainter.meerkat(b, style, blink: false, sway: 0)
+            case .ocean: OceanPainter.crab(b, style, blink: false, snap: 1)
+            default: running(b, style)
+            }
         }
     }
 
