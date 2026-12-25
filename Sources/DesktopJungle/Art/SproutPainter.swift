@@ -42,6 +42,32 @@ enum SproutPainter {
         }
     }
 
+    /// What the animals like to eat. 24 points square, lying on the bottom.
+    static func food(_ scene: Scene, style: ArtStyle, scale: Double) -> CGImage? {
+        PixelArt.draw(width: 24, height: 24, origin: 0, style: style, scale: scale) { b in
+            func turned(_ angle: Double, _ y: Double, _ body: () -> Void) { b.isolated { b.ctx.translateBy(x: 12, y: y); b.ctx.rotate(by: angle); body() } }
+            switch scene {
+            case .jungle: TropicPainter.banana(b, 12, 17, 18, 0, style)
+            case .forest, .autumn:
+                turned(0.5, 14.5) {
+                    b.solid(shape { p in p.move(to: pt(-4.6, -1.5)); p.addCurve(to: pt(0, 8), control1: pt(-5, 4), control2: pt(-2, 6.5)); p.addCurve(to: pt(4.6, -1.5), control1: pt(2, 6.5), control2: pt(5, 4)); p.closeSubpath() }, (.hex(0xF0C060), .hex(0xD9A04A), .hex(0x9A6A3A)), style)
+                    b.solid(shape { p in p.move(to: pt(-5.8, -1)); p.addCurve(to: pt(5.8, -1), control1: pt(-5.4, -8.4), control2: pt(5.4, -8.4)); p.closeSubpath() }, (.hex(0xA8743C), .hex(0x6E4A25), .hex(0x4A2C16)), style)
+                }
+            case .desert:
+                b.solid(CGPath(ellipseIn: CGRect(x: 5, y: 12, width: 14, height: 10.5), transform: nil), (.hex(0xFF9DB8), .hex(0xE0456E), .hex(0x9E2A4A)), style)
+                for (x, y) in [(9.0, 15.0), (13, 14), (15.6, 17.6), (10.6, 18.8)] { b.circle(x, y, 0.8, .hex(0xFFE68A)) }
+                b.stroke(shape { p in for d in [-2.0, 0, 2] { p.move(to: pt(18, 16)); p.addLine(to: pt(21, 15 + d)) } }, .hex(0x5FA845), 1.4)
+            case .snow, .summer: turned(0.08, 17.5) { b.ctx.scaleBy(x: 0.66, y: 0.6); OceanPainter.fish(b, scene == .snow ? .tang : .gold, style) }
+            case .ocean: turned(1.45, 17) { OceanPainter.weed(b, 0, 9, 19, style, seed: 4) }
+            case .spring:
+                turned(0.12, 18) {
+                    b.stroke(shape { p in for d in [-3.0, 0, 3] { p.move(to: pt(5, 0)); p.addLine(to: pt(10.6, d)) } }, .hex(0x3F9A50), 1.7)
+                    b.solid(shape { p in p.move(to: pt(-10, 1)); p.addLine(to: pt(5, -3.6)); p.addQuadCurve(to: pt(5, 3.6), control: pt(8, 0)); p.closeSubpath() }, (.hex(0xFFB866), .hex(0xF08A3C), .hex(0xB8501F)), style)
+                }
+            }
+        }
+    }
+
     /// What falls out of something that's shaken. 24 points square.
     static func treat(_ scene: Scene, style: ArtStyle, scale: Double) -> CGImage? {
         PixelArt.draw(width: 24, height: 24, origin: 0, style: style, scale: scale) { b in
