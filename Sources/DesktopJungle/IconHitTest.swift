@@ -12,12 +12,17 @@ enum IconHitTest {
 
     /// Whether a click at this Cocoa screen point reaches Finder's desktop rather
     /// than a window above it. Click-through overlays like ours don't count.
-    static func reachesDesktop(_ screenPoint: NSPoint) -> Bool {
+    static func reachesDesktop(_ screenPoint: NSPoint) -> Bool { layer(at: screenPoint) == Int(CGWindowLevelForKey(.desktopIconWindow)) }
+
+    /// The same, but the ground counts too.
+    static func isDesktop(_ screenPoint: NSPoint) -> Bool { layer(at: screenPoint).map { $0 <= Int(CGWindowLevelForKey(.desktopIconWindow)) + 1 } ?? false }
+
+    private static func layer(at screenPoint: NSPoint) -> Int? {
         let number = NSWindow.windowNumber(at: screenPoint, belowWindowWithWindowNumber: 0)
         guard number > 0,
               let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number)) as? [[String: Any]],
-              let layer = list.first?[kCGWindowLayer as String] as? Int else { return false }
-        return layer == Int(CGWindowLevelForKey(.desktopIconWindow))
+              let layer = list.first?[kCGWindowLayer as String] as? Int else { return nil }
+        return layer
     }
 
     /// The icon plus its two-line label, which opens the file too.

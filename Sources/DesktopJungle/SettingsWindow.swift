@@ -5,7 +5,7 @@ final class SettingsWindow: NSWindow {
     enum Page: String, CaseIterable {
         case general = "General", scenery = "Scenery", interaction = "Interaction", reactions = "Reactions"
         var symbol: String { [.general: "gearshape", .scenery: "photo", .interaction: "cursorarrow.click", .reactions: "moon.stars"][self]! }
-        var height: Double { [.general: 350, .scenery: 660, .interaction: 410, .reactions: 535][self]! }
+        var height: Double { [.general: 350, .scenery: 660, .interaction: 520, .reactions: 535][self]! }
     }
 
     init(settings: Settings, page: Page = .general) {
@@ -97,6 +97,9 @@ struct SettingsPage: View {
             row(.plant, "Click the ground to plant", "Click a plant again to remove it.")
             row(.shake, "Click things to move them", "Shake trees, kick the ball, wake sleeping animals.")
             row(.brush, "Plants sway under the pointer")
+        }
+        Section("Journal") {
+            row(.finds, "Rare finds", "Now and then one turns up on the ground. Click it to add it.")
         }
         Section("Windows") {
             row(.settle, "Snow and leaves pile up", "On top of windows that stay still.")

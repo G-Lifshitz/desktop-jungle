@@ -39,6 +39,8 @@ final class Backdrop {
     var extras: [(x: Double, down: Double, layer: CALayer)] = [], webs: [CALayer] = [], snores: [CALayer] = []
     var sleeper: CALayer?
     private(set) var residents: Residents?
+    /// See BackdropFinds.swift. `onFind` says whether it's a new one.
+    var visit: Visit?, onFind: (Find) -> Bool = { _ in false }
     lazy var crumbs = BackdropPainter.crumbs(scene, style)
 
     /// `floor` is how high the Dock reaches, from the bottom of the screen.
@@ -90,6 +92,7 @@ final class Backdrop {
         showSprouts()
         placeWorld()
         residents?.place()
+        placeVisit()
         // Smoke, snores and whatever rolls by belong to things that aren't there any more.
         if isMoving, was != standing { setMoving(false); setMoving(true) }
     }
@@ -104,6 +107,18 @@ final class Backdrop {
         let depth = depth ?? 0
         return floor + depth + BackdropPainter.headroom
             - (highest ? BackdropPainter.horizon(x, depth: depth) : BackdropPainter.surface(x, depth: depth))
+    }
+
+    /// Stretches of ground with no icon or name in the way, for whoever walks there.
+    func spans() -> [ClosedRange<Double>] {
+        let taken = iconFrames.map { $0.insetBy(dx: -8, dy: -38) }, end = size.width - 34
+        var list: [ClosedRange<Double>] = [], from: Double?
+        for x in Swift.stride(from: 34.0, through: end, by: 8) {
+            let free = !taken.contains { $0.intersects(CGRect(x: x - 28, y: surface(x) - 16, width: 56, height: 66)) }
+            if free, from == nil { from = x }
+            if let start = from, !free || x + 8 > end { if x - start >= 24 { list.append(start...(free ? x : x - 8)) }; from = nil }
+        }
+        return list
     }
 
     /// Everything stands wherever there's no icon, or stays away.
@@ -123,6 +138,7 @@ final class Backdrop {
 
     func setMoving(_ on: Bool) {
         residents?.setMoving(on && !world.hot)
+        liven(on)
         guard on != (moving != nil) else { return }
         guard on else { moving?.removeFromSuperlayer(); moving = nil; rollerLayer = nil; snores = []; owl.sublayers?.forEach { $0.removeFromSuperlayer() }; return }
         let all = CALayer()
