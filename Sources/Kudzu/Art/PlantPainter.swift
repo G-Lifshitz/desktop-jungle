@@ -33,7 +33,7 @@ enum PlantPainter {
     static let box = 64 + padding * 2
     static let bloomDuration: TimeInterval = 2.4
     /// Size of one block of pixel art, in art points.
-    private static let block = 2.0
+    static let block = 2.0
 
     enum Moment: Equatable {
         case still
@@ -43,14 +43,14 @@ enum PlantPainter {
     }
 
     /// `scale` is pixels per art point.
-    static func image(_ plant: Plant, days: Int, style: ArtStyle, scale: Double, moment: Moment = .still) -> CGImage? {
+    static func image(_ plant: Plant, days: Int, style: ArtStyle, scene: Scene = .jungle, scale: Double, moment: Moment = .still) -> CGImage? {
         guard let out = Brush(size: box, origin: padding, scale: scale) else { return nil }
         let growth = Growth(days: days)
         var bloom: Double?
         if case .bloom(let t, _) = moment { bloom = t }
         let fade = bloom.map { 1 - clamp(($0 - 0.52) / 0.3) } ?? 1
 
-        if growth.dust > 0, fade > 0, let grime = grime(plant, growth, style, scale: style == .pixel ? 1 / block : scale) {
+        if growth.dust > 0, fade > 0, let grime = grime(plant, growth, style, scene, scale: style == .pixel ? 1 / block : scale) {
             out.isolated {
                 out.ctx.setAlpha(fade)
                 if style == .pixel { out.ctx.interpolationQuality = .none }
@@ -58,42 +58,70 @@ enum PlantPainter {
             }
         }
         guard style == .pixel else {
-            paint(out, plant, growth, style, moment, bloom: bloom, fade: fade)
+            paint(out, plant, growth, style, scene, moment, bloom: bloom, fade: fade)
             return out.image
         }
         guard let small = Brush(size: box, origin: padding, scale: 1 / block) else { return nil }
-        paint(small, plant, growth, style, moment, bloom: bloom, fade: fade)
-        PixelArt.snap(small.ctx)
+        paint(small, plant, growth, style, scene, moment, bloom: bloom, fade: fade)
+        PixelArt.snap(small.ctx, to: scene == .jungle ? PixelArt.palette : PixelArt.wide)
         guard let snapped = small.image else { return nil }
         out.ctx.interpolationQuality = .none
         out.draw(snapped, x: -padding, y: -padding, size: box)
         return out.image
     }
 
-    private static func paint(_ b: Brush, _ plant: Plant, _ growth: Growth, _ style: ArtStyle, _ moment: Moment, bloom: Double?, fade: Double) {
-        if case .peek(let t) = moment { Squirrel.peek(b, plant, style, t: t) }
+    private static func paint(_ b: Brush, _ plant: Plant, _ growth: Growth, _ style: ArtStyle, _ scene: Scene, _ moment: Moment, bloom: Double?, fade: Double) {
+        if case .peek(let t) = moment { Squirrel.peek(b, plant, style, scene, t: t) }
         if fade > 0 {
             b.ctx.setAlpha(fade)
-            fluff(b, plant, growth.dust, style)
-            if growth.wild > 0 { web(b, plant.web, clamp(growth.wild * 1.6), style) }
-            if growth.moss > 0 { moss(b, plant, growth.moss, style) }
-            if growth.wild > 0 {
-                for m in plant.mushrooms { mushroom(b, m, popOut((growth.wild - 0.45) / 0.4), style) }
-                for v in plant.vines { vine(b, v, easeOut((growth.wild * 1.5 - v.delay) / 0.95), style) }
+            switch scene {
+            case .desert: DesertPainter.growth(b, plant, growth, style)
+            case .summer: SummerPainter.growth(b, plant, growth, style)
+            case .ocean: OceanPainter.growth(b, plant, growth, style)
+            case .snow: SeasonPainter.winter(b, plant, growth, style)
+            case .spring: SeasonPainter.spring(b, plant, growth, style)
+            case .autumn: SeasonPainter.autumn(b, plant, growth, style)
+            case .forest: ForestPainter.growth(b, plant, growth, style)
+            case .jungle: greenery(b, plant, growth, style)
             }
             b.ctx.setAlpha(1)
         }
-        if let bloom { flowers(b, plant, bloom, lush: growth.wild > 0.2, style) }
-        if case .bloom(let t, true) = moment { Squirrel.leap(b, plant, style, t: t) }
+        if let bloom {
+            switch scene {
+            case .ocean: OceanPainter.burst(b, plant, bloom, style)
+            case .snow: SeasonPainter.flurry(b, plant, bloom, style)
+            default: flowers(b, plant, bloom, lush: growth.wild > 0.2, style)
+            }
+        }
+        if case .bloom(let t, true) = moment { Squirrel.leap(b, plant, style, scene, t: t) }
+    }
+
+    private static func greenery(_ b: Brush, _ plant: Plant, _ growth: Growth, _ style: ArtStyle) {
+        fluff(b, plant, growth.dust, style)
+        if growth.wild > 0 { web(b, plant.web, clamp(growth.wild * 1.6), style) }
+        if growth.moss > 0 { moss(b, plant, growth.moss, style) }
+        if growth.wild > 0 {
+            let q = popOut((growth.wild - 0.45) / 0.4)
+            for m in plant.mushrooms {
+                for (d, h, tone) in [(-0.8, 1.5, 2), (0.9, 1.6, 1), (0, 2, 0)] { TropicPainter.monstera(b, m.x + d * 1.5, 65, m.height * h * q, lean: d * 0.8, style, tone: tone) }
+            }
+            for v in plant.vines { vine(b, v, easeOut((growth.wild * 1.5 - v.delay) / 0.95), style) }
+        }
     }
 
     // MARK: Dust
 
     /// A see-through film cut to the icon's outline.
-    private static func grime(_ plant: Plant, _ growth: Growth, _ style: ArtStyle, scale: Double) -> CGImage? {
+    private static func grime(_ plant: Plant, _ growth: Growth, _ style: ArtStyle, _ scene: Scene, scale: Double) -> CGImage? {
         guard let b = Brush(size: 64, scale: scale) else { return nil }
         let dust = growth.dust, all = CGPath(rect: CGRect(x: 0, y: 0, width: 64, height: 64), transform: nil)
-        if style == .botanical {
+        if scene == .ocean {   // a film of algae
+            b.fill(all, .rgb(70, 150, 130, 0.42 * dust))
+        } else if scene == .snow {   // frost
+            b.fill(all, [(0, .rgb(214, 234, 250, 0.5 * dust)), (1, .rgb(236, 247, 255, 0.78 * dust))], from: pt(0, 0), to: pt(0, 64))
+        } else if scene == .spring {   // pollen
+            b.fill(all, .rgb(232, 218, 120, 0.4 * dust))
+        } else if style == .botanical {
             b.fill(all, [(0, .rgb(190, 174, 146, 0.82 * dust)), (0.5, .rgb(150, 136, 112, 0.5 * dust)), (1, .rgb(112, 100, 80, 0.42 * dust))], from: pt(0, 0), to: pt(0, 64))
         } else {
             b.fill(all, .rgb(168, 152, 126, 0.55 * dust))
@@ -102,7 +130,7 @@ enum PlantPainter {
             let a = s.alpha * dust * 0.75
             b.circle(s.x, s.y, style == .pixel ? 1.1 : s.size, s.alpha > 0.5 ? .rgb(238, 228, 208, a) : .rgb(92, 80, 62, a))
         }
-        if growth.wild > 0, style == .botanical { b.fill(all, .rgb(14, 34, 16, 0.3 * growth.wild)) }
+        if growth.wild > 0, style == .botanical, scene == .jungle { b.fill(all, .rgb(14, 34, 16, 0.3 * growth.wild)) }
         b.ctx.setBlendMode(.destinationIn)
         b.draw(plant.shape.mask, x: 0, y: 0, size: 64)
         return b.image
@@ -119,7 +147,7 @@ enum PlantPainter {
 
     // MARK: Moss
 
-    private static func moss(_ b: Brush, _ plant: Plant, _ amount: Double, _ style: ArtStyle) {
+    static func moss(_ b: Brush, _ plant: Plant, _ amount: Double, _ style: ArtStyle) {
         let live = plant.moss.map { ($0, easeOut((amount * 1.45 - $0.delay) / 0.55)) }.filter { $0.1 > 0 }
         if style == .botanical {
             for (m, q) in live { b.circle(m.x, m.y + 0.9, m.size * q * 1.12, .hsl(98, 45, 15)) }
@@ -152,7 +180,7 @@ enum PlantPainter {
 
     // MARK: Jungle
 
-    private static func web(_ b: Brush, _ w: Plant.Web, _ alpha: Double, _ style: ArtStyle) {
+    static func web(_ b: Brush, _ w: Plant.Web, _ alpha: Double, _ style: ArtStyle) {
         func at(_ i: Int, _ q: Double) -> CGPoint {
             let a = Double.pi / 2 - w.direction * w.rays[i]
             return pt(w.x + cos(a) * w.size * q, w.y + sin(a) * w.size * q)
@@ -169,11 +197,11 @@ enum PlantPainter {
         b.stroke(path, .rgb(255, 255, 255, (style == .botanical ? 0.72 : 0.9) * alpha), style == .pixel ? 1 : style == .botanical ? 0.5 : 0.8)
     }
 
-    private static func mushroom(_ b: Brush, _ m: Plant.Mushroom, _ grown: Double, _ style: ArtStyle) {
+    static func mushroom(_ b: Brush, _ m: Plant.Mushroom, _ grown: Double, _ style: ArtStyle, base: Double = 64) {
         guard grown > 0.02 else { return }
         let s = m.size, h = m.height
         b.isolated {
-            b.ctx.translateBy(x: m.x, y: 64); b.ctx.scaleBy(x: grown, y: grown)
+            b.ctx.translateBy(x: m.x, y: base); b.ctx.scaleBy(x: grown, y: grown)
             b.shadow(style != .pixel, blur: 2, drop: 1, alpha: 0.4)
             b.fill(shape { p in
                 p.move(to: pt(-s * 0.3, 1)); p.addQuadCurve(to: pt(-s * 0.22 + m.lean * 0.3, -h), control: pt(-s * 0.12, -h * 0.5))
@@ -302,12 +330,18 @@ enum PlantPainter {
 /// Turns a small smooth drawing into pixel art: hard edges, a fixed palette and
 /// a dark outline.
 enum PixelArt {
-    private static let palette: [(Int, Int, Int)] = [
+    static let palette: [(Int, Int, Int)] = [
         0x173D2B, 0x1F6B45, 0x2F8F4E, 0x5FA845, 0x8CC84B, 0xC4E06A, 0xA81F1C, 0xDC3F36, 0xFFF6E6, 0xFFFFFF, 0xF4EAD2, 0xC9B997,
         0xA8987E, 0xF0759C, 0xFFC933, 0xA58BE0, 0x24160F, 0x8A4B22, 0xC96F33, 0xF0A560, 0xD9A04A,
     ].map { ($0 >> 16 & 255, $0 >> 8 & 255, $0 & 255) }
 
-    static func snap(_ ctx: CGContext) {
+    /// With the sand, coral, snow and water colours too.
+    static let wide: [(Int, Int, Int)] = palette + [
+        0xEBC07C, 0xC98C4C, 0xF7DCA4, 0xEAD7A4, 0xF08A3C, 0xB8501F, 0xB53E6E, 0x6A4FB0, 0x3FA873, 0x2C8A78, 0x3478D8, 0x7FB8FF,
+        0xBEEBFF, 0xE2513B, 0xF8A8C4, 0xE3F1FC, 0xB9D6EE, 0x24303C,
+    ].map { ($0 >> 16 & 255, $0 >> 8 & 255, $0 & 255) }
+
+    static func snap(_ ctx: CGContext, to palette: [(Int, Int, Int)] = palette) {
         guard let data = ctx.data else { return }
         let w = ctx.width, h = ctx.height, px = data.assumingMemoryBound(to: UInt8.self)
         var solid = [Bool](repeating: false, count: w * h)
@@ -329,5 +363,18 @@ enum PixelArt {
                 }
             }
         }
+    }
+
+    /// Pixel art is drawn small, snapped to its palette and enlarged.
+    static func draw(width: Double, height: Double, origin: Double, style: ArtStyle, scale: Double, _ body: (Brush) -> Void) -> CGImage? {
+        guard let out = Brush(width: width, height: height, origin: origin, scale: scale) else { return nil }
+        guard style == .pixel else { body(out); return out.image }
+        guard let small = Brush(width: width, height: height, origin: origin, scale: 1 / PlantPainter.block) else { return nil }
+        body(small)
+        snap(small.ctx, to: wide)
+        guard let image = small.image else { return nil }
+        out.ctx.interpolationQuality = .none
+        out.draw(image, x: -origin, y: -origin, width: Double(image.width) * PlantPainter.block, height: Double(image.height) * PlantPainter.block)
+        return out.image
     }
 }

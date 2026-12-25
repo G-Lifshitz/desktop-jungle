@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>Desktop Jungle</string>
+    <string>Kudzu</string>
     <key>CFBundleDisplayName</key>
-    <string>Desktop Jungle</string>
+    <string>Kudzu</string>
     <key>CFBundleIdentifier</key>
     <string>app.desktopjungle.DesktopJungle</string>
     <key>CFBundleExecutable</key>
-    <string>DesktopJungle</string>
+    <string>Kudzu</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundlePackageType</key>
@@ -23,8 +23,8 @@
     <key>LSUIElement</key>
     <true/>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Desktop Jungle asks Finder where your desktop icons are so it can draw plants on top of them. It never changes your files.</string>
+    <string>Kudzu asks Finder where your desktop icons are so it can draw plants on top of them. It never changes your files.</string>
     <key>NSDesktopFolderUsageDescription</key>
-    <string>Desktop Jungle reads when your desktop files were last touched to decide how overgrown they look. It never changes your files.</string>
+    <string>Kudzu reads when your desktop files were last touched to decide how overgrown they look. It never changes your files.</string>
 </dict>
 </plist>

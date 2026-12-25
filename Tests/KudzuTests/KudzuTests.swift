@@ -1,8 +1,8 @@
 import UniformTypeIdentifiers
 import XCTest
-@testable import DesktopJungle
+@testable import Kudzu
 
-final class DesktopJungleTests: XCTestCase {
+final class KudzuTests: XCTestCase {
     private let day: TimeInterval = 86_400
 
     func testStageBoundaries() {
@@ -84,7 +84,7 @@ final class DesktopJungleTests: XCTestCase {
     }
 
     func testOpenedFilesAreRemembered() throws {
-        let suite = "DesktopJungleTests.\(UUID().uuidString)"
+        let suite = "KudzuTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let name = "missing.webloc"
@@ -115,11 +115,11 @@ final class DesktopJungleTests: XCTestCase {
     func testOpenAtLoginNeedsTheApplicationsFolder() {
         let home = URL(fileURLWithPath: "/Users/me")
         func ok(_ path: String) -> Bool { LoginItem.isInstalled(URL(fileURLWithPath: path), home: home) }
-        XCTAssertTrue(ok("/Applications/Desktop Jungle.app"))
-        XCTAssertTrue(ok("/Applications/Fun/Desktop Jungle.app"))
-        XCTAssertTrue(ok("/Users/me/Applications/Desktop Jungle.app"))
-        XCTAssertFalse(ok("/Volumes/Desktop Jungle/Desktop Jungle.app"))
-        XCTAssertFalse(ok("/Users/me/Downloads/Desktop Jungle.app"))
-        XCTAssertFalse(ok("/private/var/folders/x/AppTranslocation/y/d/Desktop Jungle.app"))
+        XCTAssertTrue(ok("/Applications/Kudzu.app"))
+        XCTAssertTrue(ok("/Applications/Fun/Kudzu.app"))
+        XCTAssertTrue(ok("/Users/me/Applications/Kudzu.app"))
+        XCTAssertFalse(ok("/Volumes/Kudzu/Kudzu.app"))
+        XCTAssertFalse(ok("/Users/me/Downloads/Kudzu.app"))
+        XCTAssertFalse(ok("/private/var/folders/x/AppTranslocation/y/d/Kudzu.app"))
     }
 }

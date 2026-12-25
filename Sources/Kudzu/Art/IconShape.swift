@@ -9,6 +9,8 @@ final class IconShape {
     let top: [Double?]
     let left: Double
     let right: Double
+    /// The lowest solid point; many icons leave room underneath.
+    let bottom: Double
 
     init?(_ image: CGImage) {
         guard let brush = Brush(size: 64, scale: 2) else { return nil }
@@ -25,6 +27,8 @@ final class IconShape {
             (0..<128).first { y in bytes[(y * 128 + x * 2) * 4 + 3] > 150 }.map { Double($0) / 2 }
         }
         guard let l = top.firstIndex(where: { $0 != nil }), let r = top.lastIndex(where: { $0 != nil }), r - l > 8 else { return nil }
+        let lowest: Int = (0..<128).last(where: { y in (l * 2...r * 2).contains(where: { x in bytes[(y * 128 + x) * 4 + 3] > 150 }) }) ?? 127
+        bottom = Double(lowest + 1) / 2
         self.mask = mask; self.top = top; left = Double(l); right = Double(r)
     }
 

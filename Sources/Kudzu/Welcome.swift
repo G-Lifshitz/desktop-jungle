@@ -79,7 +79,7 @@ struct WelcomeView: View {
         VStack(spacing: 20) {
             VStack(spacing: 6) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 112, height: 112)
-                Text("Welcome to Desktop Jungle").font(.title.bold())
+                Text("Welcome to Kudzu").font(.title.bold())
                 Text("Desktop files you ignore get dusty, then mossy, then swallowed by jungle. Open, move or delete one and it blooms.")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
@@ -118,7 +118,7 @@ struct WelcomeView: View {
 
     private var desktopText: String {
         model.desktop == .denied
-            ? "Turn on Desktop Folder for Desktop Jungle in System Settings, then try again."
+            ? "Turn on Desktop Folder for Kudzu in System Settings, then try again."
             : "To see how long files have been ignored."
     }
 
@@ -152,7 +152,7 @@ final class WelcomeWindow: NSWindow, NSWindowDelegate {
     init(model: WelcomeModel, onClose: @escaping () -> Void) {
         self.onClose = onClose
         super.init(contentRect: .zero, styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
-        title = "Welcome to Desktop Jungle"
+        title = "Welcome to Kudzu"
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
         isReleasedWhenClosed = false

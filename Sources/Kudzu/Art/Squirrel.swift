@@ -1,12 +1,13 @@
 import CoreGraphics
 import Foundation
 
-/// The squirrel that lives in jungle files. Drawn facing left, standing on (0,0).
+/// The squirrel that lives in the forest; other sceneries send their own animal
+/// through the same moves. Drawn facing left, standing on (0,0).
 enum Squirrel {
     static let peekDuration: TimeInterval = 5
 
     /// Pops up from behind the icon, looks around, eats an acorn, ducks away.
-    static func peek(_ b: Brush, _ plant: Plant, _ style: ArtStyle, t: Double) {
+    static func peek(_ b: Brush, _ plant: Plant, _ style: ArtStyle, _ scene: Scene, t: Double) {
         // Ears and eyes first, a cautious pause, then all the way up.
         let up = popOut(t / 0.07) * 0.72 + (t < 0.24 ? 0 : popOut((t - 0.24) / 0.08) * 0.28)
         let rise = up * (1 - easeOut((t - 0.9) / 0.07))
@@ -26,12 +27,19 @@ enum Squirrel {
             b.ctx.clip()
             b.ctx.translateBy(x: plant.squirrel.x, y: plant.squirrel.y + 3 + (1 - rise) * 33)
             if plant.squirrel.facesRight != looksBack { b.ctx.scaleBy(x: -1, y: 1) }
-            sitting(b, style, nibble: eating ? sin(t * 150) : 0, flick: sin(t * 40) * 0.06, blink: blink)
+            switch scene {
+            case .desert: DesertPainter.meerkat(b, style, blink: blink, sway: eating ? sin(t * 30) * 0.12 : 0)
+            case .ocean, .summer: OceanPainter.crab(b, style, blink: blink, snap: eating ? 0.5 + 0.5 * sin(t * 90) : 0)
+            case .snow: SeasonPainter.penguin(b, style, blink: blink, flap: eating ? abs(sin(t * 60)) : 0)
+            case .spring: SeasonPainter.rabbit(b, style, blink: blink, nibble: eating ? sin(t * 150) : 0)
+            case .jungle: TropicPainter.monkey(b, style, blink: blink, chew: eating ? sin(t * 110) : 0, flick: sin(t * 40) * 0.08)
+            case .forest, .autumn: sitting(b, style, nibble: eating ? sin(t * 150) : 0, flick: sin(t * 40) * 0.06, blink: blink)
+            }
         }
     }
 
     /// Bolts out sideways when its jungle is cleared.
-    static func leap(_ b: Brush, _ plant: Plant, _ style: ArtStyle, t: Double) {
+    static func leap(_ b: Brush, _ plant: Plant, _ style: ArtStyle, _ scene: Scene, t: Double) {
         let q = (t - 0.05) / 0.42
         guard q > 0, q < 1 else { return }
         let dir: Double = plant.squirrel.x > 32 ? 1 : -1
@@ -41,7 +49,25 @@ enum Squirrel {
             b.ctx.translateBy(x: start.x + travel * q, y: start.y - 4 - 78 * q + 118 * q * q)
             b.ctx.rotate(by: dir * (-0.6 + 1.4 * q))
             if dir > 0 { b.ctx.scaleBy(x: -1, y: 1) }
-            running(b, style)
+            animal(b, style, scene, .run)
+        }
+    }
+
+    /// The scenery's animal standing on (0,0), looking left.
+    static func animal(_ b: Brush, _ style: ArtStyle, _ scene: Scene, _ pose: PerchPainter.Pose) {
+        let fast = pose == .run || pose == .step, gathered = pose == .step, shut = pose == .blink, look = pose == .up ? 1.0 : 0
+        let bite = pose == .eat ? 1.0 : pose == .chew ? -1 : 0
+        switch scene {
+        case .desert:
+            if fast { DesertPainter.runningMeerkat(b, style, gathered: gathered) } else { DesertPainter.meerkat(b, style, blink: shut, sway: look * 0.35 + bite * 0.13) }
+        case .ocean, .summer: OceanPainter.crab(b, style, blink: shut, snap: fast ? 1 : bite == 0 ? 0 : 0.7 + 0.3 * bite, step: pose == .run ? 1 : gathered ? -1 : 0, look: look)
+        case .snow: SeasonPainter.penguin(b, style, blink: shut, flap: fast ? 0.7 : bite == 0 ? 0 : 0.6 + 0.4 * bite, step: pose == .run ? 1 : gathered ? -1 : 0, look: look)
+        case .spring:
+            if fast { SeasonPainter.runningRabbit(b, style, gathered: gathered) } else { SeasonPainter.rabbit(b, style, blink: shut, nibble: bite * 2, look: look) }
+        case .jungle:
+            if fast { TropicPainter.runningMonkey(b, style, gathered: gathered) } else { TropicPainter.monkey(b, style, blink: shut, chew: bite * 2, look: look) }
+        case .forest, .autumn:
+            if fast { b.isolated { b.ctx.translateBy(x: 0, y: -6); running(b, style, gathered: gathered) } } else { sitting(b, style, nibble: bite * 2, flick: bite * 0.03, blink: shut, look: look) }
         }
     }
 
@@ -119,13 +145,13 @@ enum Squirrel {
         }
     }
 
-    private static func sitting(_ b: Brush, _ style: ArtStyle, nibble: Double, flick: Double, blink: Bool) {
+    private static func sitting(_ b: Brush, _ style: ArtStyle, nibble: Double, flick: Double, blink: Bool, look: Double = 0) {
         let fur = Fur(style)
         b.isolated { b.ctx.rotate(by: flick); tail(b, style, fur) }
         part(b, style, shape { $0.addEllipse(in: CGRect(x: -7, y: -16, width: 15, height: 22)) }, fur)
         b.oval(-3, -5, 3.8, 7.5, fur.belly)
         b.isolated {
-            b.ctx.translateBy(x: -1.5, y: -20 + nibble * 0.35)
+            b.ctx.translateBy(x: -1.5, y: -20 + nibble * 0.35); b.ctx.rotate(by: look * 0.4)
             head(b, style, fur, blink: blink)
         }
         // Acorn, held up to the mouth.
@@ -139,10 +165,10 @@ enum Squirrel {
         }, fur.dark, 2.2)
     }
 
-    private static func running(_ b: Brush, _ style: ArtStyle) {
+    private static func running(_ b: Brush, _ style: ArtStyle, gathered: Bool) {
         let fur = Fur(style)
         b.isolated { b.ctx.translateBy(x: 6, y: 0); b.ctx.rotate(by: 0.5); b.ctx.scaleBy(x: 0.9, y: 0.9); tail(b, style, fur) }
-        for (x, dx) in [(-7.0, -7.0), (-4, -7.5), (8, 7), (5, 8)] {   // legs flung out
+        for (x, dx) in gathered ? [(-7.0, 3.0), (-4, 5), (8, -5), (5, -4)] : [(-7.0, -7.0), (-4, -7.5), (8, 7), (5, 8)] {   // legs under it or flung out
             b.stroke(shape { p in p.move(to: pt(x, 2)); p.addQuadCurve(to: pt(x + dx, 6), control: pt(x + dx * 0.3, 7)) }, fur.dark, 2.2)
         }
         part(b, style, shape { $0.addEllipse(in: CGRect(x: -11, y: -5.5, width: 23, height: 11)) }, fur)
