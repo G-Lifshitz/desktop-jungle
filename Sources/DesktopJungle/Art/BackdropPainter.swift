@@ -121,7 +121,7 @@ enum BackdropPainter {
                 OceanPainter.starfish(b, 64, 86, 11, s)
             }]
         case .jungle: return [
-            Prop(width: 190, height: 190, spots: [0.08, 0.92, 0.22]) { b, s in
+            Prop(width: 214, height: 190, spots: [0.08, 0.92, 0.22]) { b, s in
                 TropicPainter.bananaPlant(b, 96, 190, 176, s)
                 for (x, h, lean, tone) in [(136.0, 60.0, 0.5, 2), (150, 48, 0.9, 1), (128, 74, 0.1, 0)] { TropicPainter.monstera(b, x, 190, h, lean: lean, s, tone: tone) }
                 fern(b, 48, 190, 54, 7, s)
@@ -137,7 +137,7 @@ enum BackdropPainter {
                 ForestPainter.pine(b, 128, 198, 140, s, tone: 1); ForestPainter.pine(b, 78, 200, 192, s); ForestPainter.pine(b, 32, 200, 92, s, tone: 1); ForestPainter.pine(b, 158, 200, 78, s)
             },
             Prop(width: 120, height: 150, spots: [0.9, 0.78, 0.3]) { b, s in ForestPainter.pine(b, 80, 150, 112, s, tone: 1); ForestPainter.pine(b, 42, 150, 144, s) },
-            Prop(width: 110, height: 66, spots: [0.66, 0.42, 0.55]) { b, s in
+            Prop(width: 118, height: 66, spots: [0.66, 0.42, 0.55]) { b, s in
                 fern(b, 86, 66, 40, 5, s); ForestPainter.stump(b, 46, 65, 46, 32, s)
                 for (x, h, z) in [(16.0, 20.0, 9.5), (28, 12, 6.5), (74, 14, 7)] { PlantPainter.mushroom(b, Plant.Mushroom(x: x, height: h, size: z, lean: 1), 1, s, base: 65) }
             },
@@ -150,7 +150,7 @@ enum BackdropPainter {
             }
         }]
         case .summer: return [
-            Prop(width: 130, height: 150, spots: [0.09, 0.9, 0.22]) { b, s in SummerPainter.palm(b, 46, 150, 150, lean: 1, s) },
+            Prop(width: 158, height: 172, spots: [0.09, 0.9, 0.22]) { b, s in SummerPainter.palm(b, 50, 172, 150, lean: 1, s) },
             Prop(width: 150, height: 90, spots: [0.7, 0.4, 0.55]) { b, s in SummerPainter.parasol(b, 44, 90, 84, s); SummerPainter.castle(b, 110, 86, 30, s) }]
         case .autumn: return [Prop(width: 100, height: 60, spots: [0.09, 0.9, 0.3]) { b, s in pumpkin(b, 40, 58, 25, s); pumpkin(b, 80, 59, 14, s) }]
         }
