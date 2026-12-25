@@ -3,6 +3,15 @@ import XCTest
 @testable import Kudzu
 
 final class WorldTests: XCTestCase {
+    func testWindowsRestWhenTheMacNeedsTo() {
+        let keeper = PerchKeeper(), usual = keeper.canMove
+        defer { keeper.show(nil) }
+        for (world, effects, rests) in [(World(thirsty: true), Effects.all, true), (World(hot: true), .all, true), (World(crowded: true), .all, false), (World(hot: true), Effects.all.subtracting([.heat]), false)] {
+            keeper.show((.snow, .botanical, effects), world: world)
+            XCTAssertEqual(keeper.canMove, rests ? false : usual)
+        }
+    }
+
     private func backdrop(_ scene: Scene, _ world: World, _ style: ArtStyle = .botanical, icons: [CGRect] = []) -> Backdrop {
         let b = Backdrop(scene, style, size: CGSize(width: 1512, height: 900), floor: 60, pixelsPerPoint: 1, world: world)
         b.show(icons.enumerated().map { BackdropIcon(id: "\($0)", frame: $1, shape: .stack) }) { $0 }

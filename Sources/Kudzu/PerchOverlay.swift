@@ -222,7 +222,7 @@ final class PerchKeeper {
     private var windows: [PerchWindow] = []
     private var rests: [CGWindowID: Rest] = [:]
     private var timer: Timer?, dragMonitor: Any?, lastLook = Date.distantPast
-    private var look: (scene: Scene, style: ArtStyle, effects: Effects)?
+    private var look: (scene: Scene, style: ArtStyle, effects: Effects)?, world = World()
 
     /// How much has gathered after lying still for so many seconds.
     static func level(after seconds: Double) -> Double {
@@ -232,8 +232,8 @@ final class PerchKeeper {
     }
 
     /// nil turns it off.
-    func show(_ new: (scene: Scene, style: ArtStyle, effects: Effects)?) {
-        look = new
+    func show(_ new: (scene: Scene, style: ArtStyle, effects: Effects)?, world: World = World()) {
+        look = new; self.world = world.only(new?.effects ?? .all)
         guard new != nil else { return stop() }
         if timer == nil { start() }
         check()
@@ -261,7 +261,8 @@ final class PerchKeeper {
         windows.forEach { $0.orderOut(nil) }; windows = []; rests = [:]
     }
 
-    private var canMove: Bool { !ProcessInfo.processInfo.isLowPowerModeEnabled && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    /// Like the ground, it all rests when the Mac needs to.
+    var canMove: Bool { !world.thirsty && !world.hot && !ProcessInfo.processInfo.isLowPowerModeEnabled && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     private func check() {
         guard let look else { return }

@@ -251,7 +251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         plants = plants.filter { ids.contains($0.key) }
         let live = enabled && started
         let dressed = live && located ? placements.map(backdropIcon) : nil
-        perches.show(live && !effects.isDisjoint(with: .windows) ? (scene, settings.style, effects) : nil)
+        perches.show(live && !effects.isDisjoint(with: .windows) ? (scene, settings.style, effects) : nil, world: watcher.world)
         // While it isn't sure where the icons are, every click is Finder's.
         groundPlay.show(live && located && lastError == nil && !effects.isDisjoint(with: .pointer) ? windows : [])
         for w in windows {
