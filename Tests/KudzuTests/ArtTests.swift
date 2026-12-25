@@ -167,6 +167,15 @@ final class ArtTests: XCTestCase {
 
     // MARK: The ground
 
+    func testClearedPlantsCanComeBack() {
+        let g = Garden(), a = Garden.Sprout(x: 0.5, down: 4, seed: 1)
+        g[.snow] = [a]; g[.forest] = [a]
+        g.clear(.snow); g.clear(.snow)
+        XCTAssertTrue(g[.snow].isEmpty); XCTAssertEqual(g[.forest], [a]); XCTAssertFalse(g.canRestore(.forest))
+        g.restore(.snow)
+        XCTAssertEqual(g[.snow], [a]); XCTAssertFalse(g.canRestore(.snow))
+    }
+
     private func ground(_ scene: Scene, _ icons: [CGRect] = [], garden: Garden = Garden(), style: ArtStyle = .botanical) -> Backdrop {
         let b = Backdrop(scene, style, size: CGSize(width: 1200, height: 700), floor: 40, pixelsPerPoint: 1, garden: garden)
         b.show(icons.enumerated().map { BackdropIcon(id: "\($0)", frame: $1, shape: .stack) }) { $0 }

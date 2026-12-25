@@ -480,8 +480,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// The ground takes right-clicks too, so it offers something of its own.
     private func groundMenu(_ view: OverlayView) -> NSMenu {
-        let menu = NSMenu(), clear = item("Remove All Plants", #selector(clearGarden))
-        if !windows.contains(where: \.overlayView.hasGarden) { clear.action = nil }
+        let menu = NSMenu(), planted = windows.contains(where: \.overlayView.hasGarden)
+        let clear = !planted && windows.contains(where: \.overlayView.canRestoreGarden) ? item("Put Plants Back", #selector(restoreGarden)) : item("Remove All \(scene.title) Plants", #selector(clearGarden))
+        if clear.action == #selector(clearGarden), !planted { clear.action = nil }
         let feed = item("Feed the \(scene.visitor)s", #selector(feedAnimals(_:)))
         feed.representedObject = view
         if !view.canFeed { feed.action = nil }
@@ -497,6 +498,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func feedAnimals(_ sender: NSMenuItem) { (sender.representedObject as? OverlayView)?.feed() }
+
+    @objc private func restoreGarden() { windows.forEach { $0.overlayView.restoreGarden() } }
 
     @objc private func clearGarden() { windows.forEach { $0.overlayView.clearGarden() } }
 

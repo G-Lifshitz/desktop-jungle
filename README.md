@@ -59,7 +59,8 @@ overgrown in its own way.
   and jumps to the next window if it's close enough.
 
 What you plant stays until you pick it, or
-right-click the ground and choose **Remove All Plants**.
+right-click the ground and choose **Remove All … Plants**. If that was a mistake, choose
+**Put Plants Back** in the same menu.
 
 ## Find the rare ones
 

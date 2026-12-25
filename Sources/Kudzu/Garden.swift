@@ -11,12 +11,21 @@ final class Garden {
     static let most = 40
     private let store: UserDefaults?, key: String
     private var all: [String: [[Double]]]
+    /// What was last cleared, in case that was a mistake.
+    private var cleared: [Scene: [Sprout]] = [:]
 
     /// No store means it's forgotten on quitting. `before` is what an earlier version called the display.
     init(store: UserDefaults? = nil, display: String = "", before: String = "") {
         self.store = store; key = "garden \(display)"
         all = (store?.dictionary(forKey: key) ?? store?.dictionary(forKey: "garden \(before)")) as? [String: [[Double]]] ?? [:]
     }
+
+    func clear(_ scene: Scene) {
+        guard !self[scene].isEmpty else { return }
+        cleared[scene] = self[scene]; self[scene] = []
+    }
+    func canRestore(_ scene: Scene) -> Bool { self[scene].isEmpty && cleared[scene] != nil }
+    func restore(_ scene: Scene) { if canRestore(scene) { self[scene] = cleared.removeValue(forKey: scene) ?? [] } }
 
     subscript(scene: Scene) -> [Sprout] {
         get {

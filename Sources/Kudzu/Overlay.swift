@@ -193,7 +193,9 @@ final class OverlayView: NSView {
     }
 
     var hasGarden: Bool { !(backdrop.map { $0.garden[$0.scene].isEmpty } ?? true) }
-    func clearGarden() { if let b = backdrop { b.garden[b.scene] = []; b.showSprouts() } }
+    func clearGarden() { if let b = backdrop { b.garden.clear(b.scene); b.showSprouts() } }
+    var canRestoreGarden: Bool { backdrop.map { $0.garden.canRestore($0.scene) } ?? false }
+    func restoreGarden() { if let b = backdrop { b.garden.restore(b.scene); b.showSprouts() } }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
