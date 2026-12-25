@@ -11,7 +11,7 @@ that swallows whatever is left standing.
 
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-2f9c6b) ![Swift 6](https://img.shields.io/badge/Swift-6-e0924e) [![MIT license](https://img.shields.io/badge/license-MIT-7d7596)](LICENSE)
 
-<img src="assets/demo.gif" width="640" alt="A desktop of overgrown files. A squirrel peeks out of one, then three files are deleted and burst into flowers.">
+<img src="assets/demo.gif" width="720" alt="An animation of a made-up desktop. Four folders are slowly overgrown by jungle, a monkey runs along the top of a window, one folder is opened and bursts into flowers, and then the desktop changes into seven other sceneries.">
 
 </div>
 
