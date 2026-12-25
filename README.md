@@ -213,8 +213,13 @@ Get a picture of all the art without running the app:
 KUDZU_SHEET=/tmp/sheet.png swift test --filter testContactSheet
 ```
 
-Fill the Desktop with made-up overgrown files for a screenshot or clip, then take
-them away again:
+Make the clip and pictures in this README again after changing the art:
+
+```sh
+KUDZU_README=assets swift test --filter ReadmePictures
+```
+
+Fill the Desktop with made-up overgrown files to try things on, then take them away again:
 
 ```sh
 swift scripts/clip-files.swift start
