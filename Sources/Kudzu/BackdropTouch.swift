@@ -51,8 +51,9 @@ extension Backdrop {
             showSprouts()
             return true
         case .ground:
-            toss(from: p, count: 9, power: 0.8)
             var list = garden[scene]
+            guard list.count < Garden.most else { say("The ground is full. Click a plant to pick it.", at: pt(p.x, p.y + 60)); return false }
+            toss(from: p, count: 9, power: 0.8)
             let new = Garden.Sprout(x: p.x / size.width, down: surface(p.x) - p.y, seed: .random(in: 1 ... .max))
             // Not where it would hide an icon or its name.
             guard !iconFrames.contains(where: { $0.insetBy(dx: -10, dy: -40).intersects(place(new)) }) else { return false }

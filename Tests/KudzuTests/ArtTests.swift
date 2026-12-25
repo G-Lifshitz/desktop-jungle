@@ -215,6 +215,8 @@ final class ArtTests: XCTestCase {
         XCTAssertTrue(Garden(store: store, display: "a")[.forest].isEmpty)
         for i in 0..<60 { b.garden[.forest] += [Garden.Sprout(x: Double(i) / 60, down: 0, seed: 1)] }
         XCTAssertEqual(b.garden[.forest].count, Garden.most)
+        let full = b.garden[.forest], free = (0..<1200).map { CGPoint(x: Double($0), y: 42) }.first { b.target(at: $0) == .ground }
+        XCTAssertFalse(b.press(at: try XCTUnwrap(free))); XCTAssertEqual(b.garden[.forest], full, "what's planted stays")
     }
 
     func testPlayingLeavesNothingBehind() {

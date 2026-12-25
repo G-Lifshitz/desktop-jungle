@@ -231,15 +231,26 @@ final class PerchKeeper {
         return [(0.015, 0.25), (0.12, 0.45), (0.35, 0.7), (1, 1)].last { seconds >= full * $0.0 }?.1 ?? 0
     }
 
+    private var resting = false
+
+    /// Nobody's looking while the screen is asleep or locked.
+    func rest(_ on: Bool) {
+        guard on != resting else { return }
+        resting = on
+        guard look != nil else { return }
+        if on { stop() } else { start(); check() }
+    }
+
     /// nil turns it off.
     func show(_ new: (scene: Scene, style: ArtStyle, effects: Effects)?, world: World = World()) {
         look = new; self.world = world.only(new?.effects ?? .all)
         guard new != nil else { return stop() }
+        guard !resting else { return }
         if timer == nil { start() }
         check()
     }
 
-    func screensChanged() { if look != nil { stop(); start(); check() } }
+    func screensChanged() { if look != nil, !resting { stop(); start(); check() } }
 
     private func start() {
         windows = NSScreen.screens.map { PerchWindow(screen: $0) }

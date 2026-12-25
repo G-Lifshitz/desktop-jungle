@@ -7,7 +7,7 @@ extension Backdrop {
     /// Puts one on the ground, if there's room where `seen` says someone can see it.
     /// One that doesn't count is only a preview.
     func offer(_ find: Find, counts: Bool = true, stay: Double = 90, seen: (CGPoint) -> Bool = { _ in true }) -> Bool {
-        guard effects.contains(.finds), isMoving, !world.hot, visit == nil else { return false }
+        guard effects.contains(.finds), !world.hot, visit == nil else { return false }
         let spots = spans().flatMap { s in Array(Swift.stride(from: s.lowerBound + 12, through: max(s.lowerBound + 12, s.upperBound - 12), by: 24)) }.shuffled()
         let crowd = residents?.list.filter { !$0.layer.isHidden }.map(\.x) ?? []
         guard let x = spots.first(where: { x in !crowd.contains { abs($0 - x) < 70 } && seen(pt(x, surface(x) + 20)) }) else { return false }
@@ -17,7 +17,7 @@ extension Backdrop {
         l.position = findSpot(x)
         planted.addSublayer(l)
         visit = Visit(find: find, layer: l, x: x, counts: counts)
-        if !calm {
+        if isMoving {
             let grow = CASpringAnimation(keyPath: "transform.scale")
             grow.fromValue = 0.05; grow.toValue = 1; grow.damping = 11; grow.stiffness = 130; grow.duration = grow.settlingDuration
             l.add(grow, forKey: "grow")
@@ -81,7 +81,7 @@ extension Backdrop {
         flying(l, fade, wait + 0.7)
     }
 
-    private func say(_ words: String, at p: CGPoint) {
+    func say(_ words: String, at p: CGPoint) {
         let text = CATextLayer(), box = CALayer(), font = NSFont.systemFont(ofSize: 13, weight: .semibold)
         let line = NSAttributedString(string: words, attributes: [.font: font, .foregroundColor: NSColor.white]), w = ceil(line.size().width) + 22, h = 26.0
         box.bounds = CGRect(x: 0, y: 0, width: w, height: h); box.cornerRadius = h / 2; box.backgroundColor = .rgb(20, 28, 36, 0.82)

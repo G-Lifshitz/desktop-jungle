@@ -98,12 +98,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         watcher.onChange = { [weak self] in self?.render() }
         watcher.onPower = { [weak self] in if self?.effects.contains(.battery) == true { self?.windows.forEach { $0.overlayView.perk() } } }
         watcher.onReturn = { [weak self] in if self?.effects.contains(.party) == true { self?.windows.forEach { $0.overlayView.party() } } }
+        watcher.onAway = { [weak self] in self?.perches.rest($0) }
         updateWatcher()
         scheduleSquirrel()
         scheduleFind()
     }
 
-    private func updateWatcher() { if enabled, started, !effects.isDisjoint(with: .world) { watcher.start() } else { watcher.stop() } }
+    private func updateWatcher() { if enabled, started, !effects.isDisjoint(with: Effects.world.union(Effects.windows)) { watcher.start() } else { watcher.stop() } }
 
     @objc private func showWelcome() {
         if welcome == nil {
@@ -421,7 +422,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return [
             add(scene.visitor, #selector(callSquirrel), canVisit),
             add("Flowers", #selector(previewBloom), effects.contains(.bloom)),
-            add("Rare Find", #selector(previewFind), effects.contains(.finds)),
+            add("Rare Find", #selector(previewFind), effects.contains(.finds) && !watcher.world.hot),
             add("Party", #selector(pretendReturn), effects.contains(.party)),
             .separator(),
             add("All Files Old", #selector(toggleDemo), effects.contains(.growth), state: scanner.demoAges),

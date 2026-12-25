@@ -33,7 +33,6 @@ final class FindTests: XCTestCase {
     func testClickingOneWritesItDown() throws {
         let b = backdrop(.ocean), journal = Journal(), still = b.planted.sublayers?.count, air = b.front.sublayers?.count
         b.onFind = { journal.add($0) }
-        XCTAssertFalse(b.offer(.octopus), "nothing turns up while nobody's looking")
         b.setMoving(true)
         XCTAssertTrue(b.offer(.octopus))
         XCTAssertFalse(b.offer(.seahorse), "one at a time")
@@ -45,6 +44,17 @@ final class FindTests: XCTestCase {
         XCTAssertNotEqual(b.target(at: p), .find, "only once")
         if !b.calm { RunLoop.main.run(until: Date().addingTimeInterval(3.6)) }
         XCTAssertEqual(b.planted.sublayers?.count, still); XCTAssertEqual(b.front.sublayers?.count, air.map { $0 + 1 }, "only what always moves")
+    }
+
+    func testTheyTurnUpWithoutMovingToo() throws {
+        let b = backdrop(.snow), journal = Journal()
+        b.onFind = { journal.add($0) }
+        let find = try XCTUnwrap(Find.all(in: .snow).first)
+        XCTAssertTrue(b.offer(find), "Reduce Motion is on")
+        let l = try XCTUnwrap(b.visit).layer
+        XCTAssertNil(l.animationKeys()); XCTAssertNil(l.sublayers)
+        b.takeFind()
+        XCTAssertEqual(Array(journal.found.keys), [find])
     }
 
     func testAPreviewDoesNotCount() {

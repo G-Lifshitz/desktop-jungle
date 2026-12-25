@@ -177,7 +177,8 @@ final class OverlayView: NSView {
 
     /// Puts a rare find where someone can see it. False if that's nowhere.
     func offer(_ find: Find, counts: Bool, stay: Double) -> Bool {
-        backdrop?.offer(find, counts: counts, stay: stay) { p in !counts || IconHitTest.isDesktop(NSPoint(x: p.x + self.screenFrame.minX, y: p.y + self.screenFrame.minY)) } ?? false
+        guard isMoving || window?.occlusionState.contains(.visible) ?? false else { return false }
+        return backdrop?.offer(find, counts: counts, stay: stay) { p in !counts || IconHitTest.isDesktop(NSPoint(x: p.x + self.screenFrame.minX, y: p.y + self.screenFrame.minY)) } ?? false
     }
 
     var canFeed: Bool { backdrop?.residents?.canEat ?? false }

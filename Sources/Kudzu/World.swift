@@ -56,6 +56,8 @@ final class WorldWatcher {
     var onPower: () -> Void = {}
     /// Someone is back after a long break.
     var onReturn: () -> Void = {}
+    /// The screen went to sleep or was locked, or is back.
+    var onAway: (Bool) -> Void = { _ in }
     /// What the Pretend menu asks for, on top of what's true.
     var pretend: (light: World.Light?, thirsty: Bool, hot: Bool, crowded: Bool, webs: Bool) = (nil, false, false, false, false) { didSet { look() } }
 
@@ -98,11 +100,13 @@ final class WorldWatcher {
         powerSource.map { CFRunLoopRemoveSource(CFRunLoopGetMain(), $0, .commonModes) }; powerSource = nil
         tokens.forEach { $0.0.removeObserver($0.1) }; tokens = []
         effort = Effort(); ticks = nil; charging = nil; leftAt = nil
+        onAway(false)
     }
 
-    private func left() { if leftAt == nil { leftAt = Date() } }
+    private func left() { onAway(true); if leftAt == nil { leftAt = Date() } }
 
     private func returned() {
+        onAway(false)
         if let leftAt, Date().timeIntervalSince(leftAt) >= Self.longBreak { onReturn() }
         leftAt = nil
     }
