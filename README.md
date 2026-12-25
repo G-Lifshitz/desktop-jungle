@@ -48,6 +48,8 @@ overgrown in its own way.
 
 - **The ground**: click it to plant something, click that to pick it. Shake a tree and
   see what falls out, or who. Kick the ball. Brush past things and they sway.
+- **The animals**: a couple of them live on the ground. They stroll, eat, sit about and look at
+  your pointer. Click one and it jumps. At night they sleep, unless you wake one.
 - **Your windows**: snow, leaves and sand settle on top of windows that keep still, and
   fall off when you move them. Now and then an animal runs along the top.
 
@@ -156,6 +158,8 @@ All of them are under **Preview** in the 🌿 menu.
   from the file's name and its icon's outline; `PlantPainter` draws it at a given
   age and style. Finished pictures are kept, so nothing is redrawn unless a plant
   changes or something is animating.
+- **The animals** are idle most of the time. macOS plays each walk by itself, along a path
+  worked out once, and they never cross an icon or its name.
 - **Moving things** only move while the desktop is visible, and not in Low Power Mode
   or with Reduce Motion on. Disks and servers get no plants.
 - **The ground** takes the mouse only while the pointer is on it or on something standing
@@ -181,7 +185,7 @@ swift test
 ./scripts/make-dmg.sh    # makes a disk image for Apple silicon and Intel
 ```
 
-Log what the app sees, and speed things up for testing:
+Log what the app sees, and speed things up for testing (`-restless YES` keeps the animals busy):
 
 ```sh
 open --stdout /tmp/jungle.txt "build/Desktop Jungle.app" --args --debug -pretendOld YES -squirrelSeconds 10 -settleSeconds 5 -scenery ocean
