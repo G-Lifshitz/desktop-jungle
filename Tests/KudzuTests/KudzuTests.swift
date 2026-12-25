@@ -1,8 +1,8 @@
 import UniformTypeIdentifiers
 import XCTest
-@testable import DesktopJungle
+@testable import Kudzu
 
-final class DesktopJungleTests: XCTestCase {
+final class KudzuTests: XCTestCase {
     private let day: TimeInterval = 86_400
 
     func testStageBoundaries() {
@@ -84,7 +84,7 @@ final class DesktopJungleTests: XCTestCase {
     }
 
     func testOpenedFilesAreRemembered() throws {
-        let suite = "DesktopJungleTests.\(UUID().uuidString)"
+        let suite = "KudzuTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let name = "missing.webloc"

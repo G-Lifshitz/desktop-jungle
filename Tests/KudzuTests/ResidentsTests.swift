@@ -1,6 +1,6 @@
 import AppKit
 import XCTest
-@testable import DesktopJungle
+@testable import Kudzu
 
 final class ResidentsTests: XCTestCase {
     override func setUp() { Residents.restless = true }

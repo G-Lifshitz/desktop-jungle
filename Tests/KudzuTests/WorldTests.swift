@@ -1,6 +1,6 @@
 import AppKit
 import XCTest
-@testable import DesktopJungle
+@testable import Kudzu
 
 final class WorldTests: XCTestCase {
     private func backdrop(_ scene: Scene, _ world: World, _ style: ArtStyle = .botanical, icons: [CGRect] = []) -> Backdrop {

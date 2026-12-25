@@ -2,18 +2,18 @@
 import PackageDescription
 
 let package = Package(
-    name: "DesktopJungle",
+    name: "Kudzu",
     platforms: [.macOS(.v13)],
     targets: [
         .executableTarget(
-            name: "DesktopJungle",
-            path: "Sources/DesktopJungle",
+            name: "Kudzu",
+            path: "Sources/Kudzu",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(
-            name: "DesktopJungleTests",
-            dependencies: ["DesktopJungle"],
-            path: "Tests/DesktopJungleTests",
+            name: "KudzuTests",
+            dependencies: ["Kudzu"],
+            path: "Tests/KudzuTests",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]

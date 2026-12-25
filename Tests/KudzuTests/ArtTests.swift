@@ -1,7 +1,7 @@
 import AppKit
 import UniformTypeIdentifiers
 import XCTest
-@testable import DesktopJungle
+@testable import Kudzu
 
 final class ArtTests: XCTestCase {
     private func bytes(_ image: CGImage?) -> Data? { image?.dataProvider?.data as Data? }

@@ -8,16 +8,16 @@ cd "$(dirname "$0")/.."
 FLAGS=(-c release)
 if [ "${UNIVERSAL:-}" = 1 ]; then FLAGS+=(--arch arm64 --arch x86_64); fi
 swift build "${FLAGS[@]}"
-BIN="$(swift build "${FLAGS[@]}" --show-bin-path)/DesktopJungle"
+BIN="$(swift build "${FLAGS[@]}" --show-bin-path)/Kudzu"
 APP="build/Desktop Jungle.app"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/DesktopJungle"
+cp "$BIN" "$APP/Contents/MacOS/Kudzu"
 # Debug symbols hold the paths of the folder it was built in, which include
 # your user name. Leave them out, so they don't end up in a shared copy.
-strip -S -x "$APP/Contents/MacOS/DesktopJungle"
-if grep -aqF "$HOME" "$APP/Contents/MacOS/DesktopJungle"; then
+strip -S -x "$APP/Contents/MacOS/Kudzu"
+if grep -aqF "$HOME" "$APP/Contents/MacOS/Kudzu"; then
   echo "The app still contains your home folder's path; not finishing." >&2
   exit 1
 fi

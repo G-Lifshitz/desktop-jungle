@@ -1,6 +1,6 @@
 import AppKit
 import XCTest
-@testable import DesktopJungle
+@testable import Kudzu
 
 final class FindTests: XCTestCase {
     /// Set JUNGLE_FINDS to a path to get a picture of every rare find.

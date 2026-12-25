@@ -1,6 +1,6 @@
 import AppKit
 import XCTest
-@testable import DesktopJungle
+@testable import Kudzu
 
 final class WelcomeTests: XCTestCase {
     private func wait(_ done: () -> Bool) {

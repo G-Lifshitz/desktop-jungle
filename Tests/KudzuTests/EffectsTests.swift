@@ -1,6 +1,6 @@
 import AppKit
 import XCTest
-@testable import DesktopJungle
+@testable import Kudzu
 
 final class EffectsTests: XCTestCase {
     private let icon = BackdropIcon(id: "a", frame: CGRect(x: 900, y: 500, width: 64, height: 64), shape: .stack)
