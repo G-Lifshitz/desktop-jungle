@@ -22,7 +22,7 @@ final class Backdrop {
     private(set) var props: [(Prop, CALayer)] = []
     private var toppingLayers: [String: CALayer] = [:]
     private var icons: [String: BackdropIcon] = [:]
-    private var depth: Double?
+    private var depth: Double?, placed = false
     private var moving: CALayer?
     var isMoving: Bool { moving != nil }
 
@@ -32,20 +32,28 @@ final class Backdrop {
     private(set) var rollerLayer: CALayer?
     var visitor: CALayer?
     var brushed = 0.0
+
+    // The time of day and the state of the Mac, see BackdropWorld.swift.
+    let world: World, effects: Effects
+    let stars = CAShapeLayer(), moon = CALayer(), owl = CALayer(), volcano = CALayer()
+    var extras: [(x: Double, down: Double, layer: CALayer)] = [], webs: [CALayer] = [], snores: [CALayer] = []
+    var sleeper: CALayer?
     lazy var crumbs = BackdropPainter.crumbs(scene, style)
 
     /// `floor` is how high the Dock reaches, from the bottom of the screen.
-    init(_ scene: Scene, _ style: ArtStyle, size: CGSize, floor: Double, pixelsPerPoint: Double, garden: Garden = Garden()) {
-        self.scene = scene; self.style = style; self.size = size; self.floor = floor; self.pixelsPerPoint = pixelsPerPoint; self.garden = garden
+    init(_ scene: Scene, _ style: ArtStyle, size: CGSize, floor: Double, pixelsPerPoint: Double, garden: Garden = Garden(), world: World = World(), effects: Effects = .all) {
+        self.scene = scene; self.style = style; self.size = size; self.floor = floor; self.pixelsPerPoint = pixelsPerPoint; self.garden = garden; self.world = world.only(effects); self.effects = effects
         for l in [back, front, planted] { l.frame = CGRect(origin: .zero, size: size); l.masksToBounds = true }
         back.zPosition = -1; front.zPosition = 0.5
-        for p in BackdropPainter.props(scene) {
+        for p in effects.contains(.props) ? BackdropPainter.props(scene) : [] {
             let l = CALayer()
-            l.contents = PixelArt.draw(width: p.width, height: p.height, origin: 0, style: style, scale: pixelsPerPoint) { p.draw($0, style) }
+            l.contents = lit(PixelArt.draw(width: p.width, height: p.height, origin: 0, style: style, scale: pixelsPerPoint) { p.draw($0, style) })
+            l.transform = posture(props.count)
             l.anchorPoint = CGPoint(x: 0.5, y: 0)   // sways from the root
             back.addSublayer(l); props.append((p, l))
         }
         back.addSublayer(ground); back.addSublayer(planted); front.addSublayer(toppings)
+        dressForWorld()
     }
 
     /// `place` turns a global frame into one on this display.
@@ -54,7 +62,7 @@ final class Backdrop {
         icons = Dictionary(new.map { ($0.id, $0) }) { $1 }
         let frames = icons.mapValues { place($0.frame) }.filter { $0.value.intersects(back.bounds) }
         for (id, l) in toppingLayers where frames[id] == nil { l.removeFromSuperlayer(); toppingLayers[id] = nil }
-        if BackdropPainter.hasTopping(scene) {
+        if effects.contains(.toppings), BackdropPainter.hasTopping(scene) {
             for (id, frame) in frames {
                 guard let icon = icons[id] else { continue }
                 let zoom = frame.width / 64, pad = SnowPainter.padding * zoom, known = toppingLayers[id], layer = known ?? CALayer()
@@ -71,11 +79,14 @@ final class Backdrop {
             depth = room
             let height = floor + room + BackdropPainter.headroom
             ground.frame = CGRect(x: 0, y: 0, width: size.width, height: height)
-            ground.contents = BackdropPainter.ground(scene, width: size.width, height: height, depth: room, style: style, scale: pixelsPerPoint)
+            if effects.contains(.hills) { ground.contents = lit(BackdropPainter.ground(scene, width: size.width, height: height, depth: room, style: style, scale: pixelsPerPoint)) }
         }
-        iconFrames = Array(frames.values)
+        let now = Array(frames.values).sorted { ($0.minX, $0.minY) < ($1.minX, $1.minY) }
+        guard now != iconFrames || !placed else { return }
+        iconFrames = now; placed = true
         placeProps(avoiding: iconFrames)
         showSprouts()
+        placeWorld()
     }
 
     /// How high the front hill, or the highest one, is at `x` from the bottom of the screen.
@@ -94,7 +105,7 @@ final class Backdrop {
                 return CGRect(x: x - p.width / 2, y: surface(x, highest: true) - 9, width: p.width, height: p.height)
             }.first { spot in !taken.contains { $0.intersects(spot) } }
             layer.isHidden = spot == nil
-            if let spot { layer.frame = spot; taken.append(spot) }
+            if let spot { layer.bounds = CGRect(origin: .zero, size: spot.size); layer.position = pt(spot.midX, spot.minY); taken.append(spot) }
         }
     }
 
@@ -102,20 +113,22 @@ final class Backdrop {
 
     func setMoving(_ on: Bool) {
         guard on != (moving != nil) else { return }
-        guard on else { moving?.removeFromSuperlayer(); moving = nil; rollerLayer = nil; return }
+        guard on else { moving?.removeFromSuperlayer(); moving = nil; rollerLayer = nil; snores = []; owl.sublayers?.forEach { $0.removeFromSuperlayer() }; return }
         let all = CALayer()
         all.frame = front.bounds
-        drift(in: all)
+        // A Mac that's hot or working hard gets a mostly still picture.
+        if !world.hot, effects.contains(.drift) { drift(in: all) }
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 0; fade.duration = 1.2
         all.add(fade, forKey: "fade")
-        switch scene {
-        case .jungle: all.addSublayer(fireflies())
-        case .ocean:
+        addCreatures(to: all)
+        if !world.hot { switch scene {
+        case .jungle, .forest, .spring, .summer, .autumn: if effects.contains(.fireflies), world.light == .dusk || isNight { all.addSublayer(fireflies()) }
+        case .ocean where effects.contains(.fish):
             for (i, kind) in OceanPainter.Fish.allCases.enumerated() { all.addSublayer(fish(kind, i)) }
-        case .desert, .summer: all.addSublayer(roller())
         default: break
-        }
+        } }
+        if !world.hot, effects.contains(.roller), scene == .desert || scene == .summer { all.addSublayer(roller()) }
         front.insertSublayer(all, at: 0)
         moving = all
     }
@@ -175,7 +188,7 @@ final class Backdrop {
 
     private func fish(_ kind: OceanPainter.Fish, _ i: Int) -> CALayer {
         let l = CALayer(), zoom = [1.15, 1.5, 0.9][i], right = i == 1, y = size.height * [0.3, 0.55, 0.78][i]
-        l.contents = BackdropPainter.fish(kind, style, scale: zoom * pixelsPerPoint)
+        l.contents = lit(BackdropPainter.fish(kind, style, scale: zoom * pixelsPerPoint))
         l.bounds = CGRect(x: 0, y: 0, width: 40 * zoom, height: 32 * zoom)
         if right { l.transform = CATransform3DMakeScale(-1, 1, 1) }
         l.position = CGPoint(x: -200, y: 0)
@@ -192,7 +205,7 @@ final class Backdrop {
 
     private func roller() -> CALayer {
         let l = CALayer(), r = 21.0
-        l.contents = BackdropPainter.roller(scene, style, scale: r / 13 * pixelsPerPoint)
+        l.contents = lit(BackdropPainter.roller(scene, style, scale: r / 13 * pixelsPerPoint))
         l.bounds = CGRect(x: 0, y: 0, width: 32 * r / 13, height: 32 * r / 13)
         l.position = CGPoint(x: -200, y: 0)
         let from = -300.0, length = size.width + 1200, seconds = 34.0

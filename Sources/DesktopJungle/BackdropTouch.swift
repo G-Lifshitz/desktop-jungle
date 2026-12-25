@@ -3,13 +3,25 @@ import AppKit
 /// Playing with the ground: brushing past things, shaking them, planting and picking.
 /// Points are in the display's own coordinates, from the bottom left.
 extension Backdrop {
-    enum Target: Equatable { case sprout(Int), prop(Int), roller, ground }
+    enum Target: Equatable { case sprout(Int), prop(Int), sleeper, roller, ground }
 
-    private var calm: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    var calm: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-    /// What's under the pointer. Icons and their names are always left to Finder.
+    /// What a click would do something to. Everything else is left to Finder.
     func target(at p: CGPoint) -> Target? {
-        guard !iconFrames.contains(where: { covers($0, p) }) else { return nil }
+        guard let t = under(p) else { return nil }
+        switch t {
+        case .sprout, .ground: return effects.contains(.plant) ? t : nil
+        case .prop, .sleeper, .roller: return effects.contains(.shake) ? t : nil
+        }
+    }
+
+    func canBrush(at p: CGPoint) -> Bool { effects.contains(.brush) && !calm && under(p) != nil }
+
+    /// What's under the pointer. Never an icon or its name.
+    private func under(_ p: CGPoint) -> Target? {
+        guard effects.contains(.hills), !iconFrames.contains(where: { covers($0, p) }) else { return nil }
+        if let sleeper, !sleeper.isHidden, sleeper.touches(p) { return .sleeper }
         if let i = sprouts.lastIndex(where: { !$0.1.isHidden && $0.1.touches(p) }) { return .sprout(i) }
         if let l = rollerLayer?.presentation(), hypot(l.position.x - p.x, l.position.y - p.y) < 24 { return .roller }
         if p.y <= surface(p.x) + 2 { return .ground }
@@ -54,6 +66,7 @@ extension Backdrop {
             sway(l, 0.13)
             shower(from: l.frame)
             if visitors, .random(in: 0..<3) == 0 { popUp(beside: l.frame) }
+        case .sleeper: wake()
         case .roller: kick()
         case nil: break
         }
@@ -62,7 +75,7 @@ extension Backdrop {
 
     /// The pointer moved across the ground.
     func brush(from a: CGPoint, to p: CGPoint) {
-        guard !calm, let target = target(at: p) else { return }
+        guard effects.contains(.brush), !calm, let target = under(p) else { return }
         let dx = p.x - a.x
         for l in props.map(\.1) + sprouts.map(\.1) where !l.isHidden && l.animation(forKey: "sway") == nil && l.touches(p) {
             sway(l, clamp(-dx * 0.012, -0.12, 0.12))
@@ -82,7 +95,7 @@ extension Backdrop {
 
     /// Matches the layers to what's planted, and keeps them clear of icons.
     func showSprouts() {
-        let list = garden[scene]
+        let list = effects.contains(.plant) ? garden[scene] : []
         CATransaction.begin(); CATransaction.setDisableActions(true)
         sprouts = sprouts.filter { s, l in
             if list.contains(s) { return true }
@@ -92,7 +105,8 @@ extension Backdrop {
             let l = sprouts.first { $0.0 == s }?.1 ?? {
                 let l = CALayer()
                 l.anchorPoint = CGPoint(x: 0.5, y: 0)
-                l.contents = SproutPainter.sprout(scene, seed: s.seed, style: style, scale: pixelsPerPoint)
+                l.contents = lit(SproutPainter.sprout(scene, seed: s.seed, style: style, scale: pixelsPerPoint))
+                l.transform = posture(Int(s.seed % 2))
                 planted.addSublayer(l)
                 return l
             }()
@@ -109,14 +123,14 @@ extension Backdrop {
 
     private func sway(_ l: CALayer, _ angle: Double) {
         guard !calm, angle != 0 else { return }
-        let a = CAKeyframeAnimation(keyPath: "transform.rotation.z")
-        a.values = (0...40).map { let q = Double($0) / 40; return angle * exp(-4.2 * q) * sin(q * 22) }
+        let a = CAKeyframeAnimation(keyPath: "transform.rotation.z"), rest = l.value(forKeyPath: "transform.rotation.z") as? Double ?? 0
+        a.values = (0...40).map { let q = Double($0) / 40; return rest + angle * exp(-4.2 * q) * sin(q * 22) }
         a.duration = 1.3
         l.add(a, forKey: "sway")
     }
 
     /// Throws up a little of whatever the ground is made of.
-    private func toss(from p: CGPoint, count: Int, power: Double) {
+    func toss(from p: CGPoint, count: Int, power: Double) {
         guard !calm else { return }
         let bits = crumbs
         guard !bits.isEmpty else { return }
@@ -144,7 +158,7 @@ extension Backdrop {
         toss(from: pt(box.midX, box.midY + box.height * 0.2), count: 12, power: 1.1)
     }
 
-    private func fly(_ image: CGImage, _ side: Double, seconds: Double, _ path: [CGPoint]) {
+    func fly(_ image: CGImage, _ side: Double, seconds: Double, _ path: [CGPoint]) {
         let l = CALayer()
         l.contents = image; l.bounds = CGRect(x: 0, y: 0, width: side, height: side); l.opacity = 0
         if style == .pixel { l.magnificationFilter = .nearest }
@@ -157,7 +171,7 @@ extension Backdrop {
     }
 
     /// Runs an animation and takes the layer away after it.
-    private func flying(_ l: CALayer, _ a: CAAnimation, _ seconds: Double) {
+    func flying(_ l: CALayer, _ a: CAAnimation, _ seconds: Double) {
         l.add(a, forKey: "fly")
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { l.removeFromSuperlayer() }
     }

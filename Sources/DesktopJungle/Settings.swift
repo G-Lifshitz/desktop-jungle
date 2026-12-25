@@ -4,9 +4,8 @@ import Foundation
 final class Settings: ObservableObject {
     @Published var scenery: Scenery { didSet { save(scenery.rawValue, "scenery") } }
     @Published var style: ArtStyle { didSet { save(style.rawValue, "artStyle") } }
-    @Published var visitors: Bool { didSet { save(visitors, "squirrels") } }
-    @Published var windows: Bool { didSet { save(windows, "windows") } }
-    @Published var ground: Bool { didSet { save(ground, "ground") } }
+    @Published var switches: Switches { didSet { save(switches.off.sorted(), "effectsOff") } }
+    var effects: Effects { switches.effects }
     var onChange: () -> Void = {}
     private let store: UserDefaults
 
@@ -14,9 +13,18 @@ final class Settings: ObservableObject {
         self.store = store
         scenery = Scenery(rawValue: store.string(forKey: "scenery") ?? "") ?? .jungle
         style = ArtStyle(rawValue: store.string(forKey: "artStyle") ?? "") ?? .botanical
-        windows = store.object(forKey: "windows") as? Bool ?? true
-        ground = store.object(forKey: "ground") as? Bool ?? true
-        visitors = store.object(forKey: "squirrels") as? Bool ?? true
+        if let off = store.stringArray(forKey: "effectsOff") {
+            switches = Switches(off: Set(off))
+        } else {
+            // Earlier versions had a few broad switches.
+            var old = Switches()
+            func wasOff(_ key: String) -> Bool { store.object(forKey: key) != nil && !store.bool(forKey: key) }
+            if wasOff("squirrels") { old[.peeks] = false; old[.run] = false }
+            if wasOff("windows") { old[.windows] = false }
+            if wasOff("ground") { old[.ground] = false }
+            if wasOff("world") { old[.mac] = false }
+            switches = old
+        }
     }
 
     private func save(_ value: Any, _ key: String) { store.set(value, forKey: key); onChange() }

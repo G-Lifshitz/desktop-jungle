@@ -51,8 +51,27 @@ overgrown in its own way.
 - **Your windows**: snow, leaves and sand settle on top of windows that keep still, and
   fall off when you move them. Now and then an animal runs along the top.
 
-Either can be switched off in Settings. What you plant stays until you pick it, or
+What you plant stays until you pick it, or
 right-click the ground and choose **Clear What I Planted**.
+
+## Your Mac changes the world
+
+| When | The scenery |
+|---|---|
+| 🌙 **Evening comes** | goes through dusk into night: stars, the real phase of the moon, an owl, glowing mushrooms and a sleeping animal you can wake |
+| 🪫 **The battery is low** | wilts and keeps still, then perks up when you plug in |
+| 🌋 **Your Mac is hot or working hard** | the jungle's volcano wakes, the desert hazes over, the snowman slumps, and most movement stops |
+| 💾 **The disk is nearly full** | gets crowded with undergrowth |
+| 🎉 **You come back after a long break** | you catch the animals having a party |
+| 🕸️ **It's been days without a restart** | cobwebs grow in the corners |
+
+See any of them right away with **Pretend My Mac Is…** in the 🌿 menu.
+
+## Keep only what you like
+
+Everything has its own switch in **Settings… > Effects**: the volcano, the snow, the owl,
+the fireflies, the piles on your windows, all of it. Turn off a whole group, or everything
+at once.
 
 ## Pick a style
 
@@ -141,9 +160,12 @@ All of them are in the 🌿 menu.
 - **Moving things** only move while the desktop is visible, and not in Low Power Mode
   or with Reduce Motion on. Disks and servers get no plants.
 - **The ground** takes the mouse only while the pointer is on it or on something standing
-  there. Icons, their names and the rest of the desktop always belong to Finder.
+  there. With clicking switched off, it never does. Icons, their names and the rest of the desktop always belong to Finder.
 - **Windows**: macOS tells any app where windows are without a permission. The app looks
   twice a second, and never sees what's in them or what they're called.
+- **The state of the Mac** needs no permission. macOS announces most changes, and one check
+  every 30 seconds covers the rest. Dawn and dusk go by the date and clock, so they're
+  approximate, and the app never asks where you are.
 - **Automatic** goes by the date and your Mac's region, so July is winter in Australia.
 
 </details>

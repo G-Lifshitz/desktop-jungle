@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var settingsWindow: SettingsWindow?
     private var squirrelTimer: Timer?
     private let perches = PerchKeeper()
+    private let watcher = WorldWatcher()
     private let groundPlay = GroundPlay()
 
     private lazy var shapes = IconShapeStore { [weak self] in self?.render() }
@@ -59,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         statusItem.menu = menu
         rebuildWindows()
-        settings.onChange = { [weak self] in self?.scheduleSquirrel(); self?.render() }
+        settings.onChange = { [weak self] in self?.updateWatcher(); self?.scheduleSquirrel(); self?.render() }
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(screensChanged),
@@ -90,8 +91,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard !started else { return }
         started = true
         if enabled { monitor.start() }
+        watcher.onChange = { [weak self] in self?.render() }
+        watcher.onPower = { [weak self] in if self?.effects.contains(.battery) == true { self?.windows.forEach { $0.overlayView.perk() } } }
+        watcher.onReturn = { [weak self] in if self?.effects.contains(.party) == true { self?.windows.forEach { $0.overlayView.party() } } }
+        updateWatcher()
         scheduleSquirrel()
     }
+
+    private func updateWatcher() { if enabled, started, effects.has(.mac) { watcher.start() } else { watcher.stop() } }
 
     @objc private func showWelcome() {
         if welcome == nil {
@@ -226,14 +233,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func bloom(_ item: PlantItem) {
-        let squirrel = settings.visitors && Growth(days: item.days).hidesSquirrel
+        guard effects.contains(.bloom) else { return }
+        let squirrel = effects.contains(.peeks) && Growth(days: item.days).hidesSquirrel
         windows.forEach { $0.overlayView.play(.bloom(squirrel: squirrel), item) }
     }
 
     // MARK: Rendering
 
     private func render() {
-        items = placements.compactMap(plantItem)
+        let effects = self.effects
+        items = effects.contains(.growth) ? placements.compactMap(plantItem) : []
         for p in placements {
             let item = items.first { $0.id == p.id }
             for file in members(of: p) { lastSeen[file.name] = (file.stage, item) }
@@ -241,12 +250,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let ids = Set(placements.map(\.id))
         plants = plants.filter { ids.contains($0.key) }
         let dressed = enabled && started ? placements.compactMap(backdropIcon) : nil
-        perches.show(enabled && started && settings.windows ? (scene, settings.style) : nil)
-        groundPlay.show(enabled && started && settings.ground ? windows : [])
+        perches.show(enabled && started && effects.has(.windows) ? (scene, settings.style, effects) : nil)
+        groundPlay.show(enabled && started && effects.has(.ground) ? windows : [])
         for w in windows {
-            w.overlayView.visitors = settings.visitors
+            w.overlayView.visitors = effects.contains(.peeks)
             w.overlayView.items = enabled ? items : []
-            w.overlayView.setBackdrop(dressed, scene: scene, style: settings.style)
+            w.overlayView.setBackdrop(dressed, scene: scene, style: settings.style, world: watcher.world, effects: effects)
         }
     }
 
@@ -258,6 +267,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    private var effects: Effects { settings.effects }
     private var scene: Scene { settings.scenery.scene() }
 
     /// The scenery is for everything, however recently it was used.
@@ -287,10 +297,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// One visit every few minutes, at an unpredictable moment.
     private func scheduleSquirrel() {
         squirrelTimer?.invalidate(); squirrelTimer = nil
-        guard enabled, started, settings.visitors else { return }
+        guard enabled, started, effects.contains(.peeks) || effects.contains(.run) else { return }
         let fixed = UserDefaults.standard.double(forKey: "squirrelSeconds")
         let timer = Timer(timeInterval: fixed > 0 ? fixed : .random(in: 60...210), repeats: false) { [weak self] _ in
-            if !ProcessInfo.processInfo.isLowPowerModeEnabled { self?.showSquirrel(anywhere: false) }
+            // Most of them are asleep at night.
+            let asleep = self.map { $0.effects.contains(.light) && $0.watcher.world.light == .night && fixed == 0 && Int.random(in: 0..<3) > 0 } ?? false
+            if !asleep, !ProcessInfo.processInfo.isLowPowerModeEnabled { self?.showSquirrel(anywhere: false) }
             self?.scheduleSquirrel()
         }
         timer.tolerance = fixed > 0 ? 0 : 30
@@ -300,20 +312,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func callSquirrel() { showSquirrel(anywhere: true) }
 
-    private var squirrelHomes: [PlantItem] { items.filter { Growth(days: $0.days).hidesSquirrel } }
+    private var squirrelHomes: [PlantItem] { effects.contains(.peeks) ? items.filter { Growth(days: $0.days).hidesSquirrel } : [] }
 
     private func showSquirrel(anywhere: Bool) {
         guard enabled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
               let top = NSScreen.screens.first?.frame.height else { return }
         // Along a window or out of an old file, whichever is possible.
-        if settings.windows, squirrelHomes.isEmpty || Bool.random(), perches.run() { return }
+        if effects.contains(.run), squirrelHomes.isEmpty || Bool.random(), perches.run() { return }
         // Preferably where someone can see it, not behind a window.
         let homes = squirrelHomes
         let visible = homes.filter {
             IconHitTest.reachesDesktop(NSPoint(x: $0.frame.midX, y: top - $0.frame.minY + 8))
         }
         guard let home = visible.randomElement() ?? (anywhere ? homes.randomElement() : nil) else {
-            if settings.windows { _ = perches.run() }
+            if effects.contains(.run) { _ = perches.run() }
             return
         }
         windows.forEach { $0.overlayView.play(.peek, home) }
@@ -348,17 +360,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Settings…", #selector(showSettings), key: ","))
         menu.addItem(.separator())
         let call = item("Call a \(scene.visitor)", #selector(callSquirrel))
-        if squirrelHomes.isEmpty && !settings.windows { call.action = nil; call.toolTip = "\(scene.visitor)s need a file ignored for three months" }
+        if squirrelHomes.isEmpty && !effects.contains(.run) { call.action = nil; call.toolTip = effects.contains(.peeks) ? "\(scene.visitor)s need a file ignored for three months" : "Animals are switched off in Settings" }
         menu.addItem(call)
         menu.addItem(.separator())
         menu.addItem(item("Pretend Everything Is Old", #selector(toggleDemo), state: scanner.demoAges))
-        menu.addItem(item("Preview Bloom", #selector(previewBloom)))
+        menu.addItem(pretendMenu())
+        let bloom = item("Preview Bloom", #selector(previewBloom))
+        if !effects.contains(.bloom) { bloom.action = nil; bloom.toolTip = "Switched off in Settings" }
+        menu.addItem(bloom)
         menu.addItem(item("Refresh Now", #selector(refreshNow), key: "r"))
         menu.addItem(item("Copy Debug Info", #selector(copyDebug)))
         menu.addItem(.separator())
         menu.addItem(item("Welcome Window…", #selector(showWelcome)))
         menu.addItem(item("Quit Desktop Jungle", #selector(quit), key: "q"))
     }
+
+    /// To see what the Mac can do to the scenery without waiting for it.
+    private func pretendMenu() -> NSMenuItem {
+        let parent = NSMenuItem(title: "Pretend My Mac Is…", action: nil, keyEquivalent: ""), menu = NSMenu(), now = watcher.pretend
+        guard effects.has(.mac), enabled, started else { return parent }
+        menu.addItem(item("In Its Own Time", #selector(pretendLight(_:)), state: now.light == nil))
+        /// Greyed out if it's switched off in Settings.
+        func add(_ mi: NSMenuItem, _ e: Effect) { if !effects.contains(e) { mi.action = nil; mi.toolTip = "Switched off in Settings" }; menu.addItem(mi) }
+        for l in World.Light.allCases {
+            let mi = item(["dawn": "At Dawn", "day": "In Daylight", "dusk": "At Dusk", "night": "In the Night"][l.rawValue]!, #selector(pretendLight(_:)), state: now.light == l)
+            mi.representedObject = l.rawValue; add(mi, .light)
+        }
+        menu.addItem(.separator())
+        for (i, (title, on)) in [("Low on Battery", now.thirsty), ("Hot and Busy", now.hot), ("Nearly Full", now.crowded), ("Weeks Without a Restart", now.webs)].enumerated() {
+            let mi = item(title, #selector(pretendState(_:)), state: on); mi.tag = i; add(mi, [.battery, .heat, .disk, .webs][i])
+        }
+        menu.addItem(.separator())
+        add(item("Back After a Long Break", #selector(pretendReturn)), .party)
+        parent.submenu = menu
+        return parent
+    }
+
+    @objc private func pretendLight(_ sender: NSMenuItem) { watcher.pretend.light = (sender.representedObject as? String).flatMap(World.Light.init) }
+    @objc private func pretendState(_ sender: NSMenuItem) {
+        switch sender.tag {
+        case 0: watcher.pretend.thirsty.toggle()
+        case 1: watcher.pretend.hot.toggle()
+        case 2: watcher.pretend.crowded.toggle()
+        default: watcher.pretend.webs.toggle()
+        }
+    }
+    @objc private func pretendReturn() { windows.forEach { $0.overlayView.party() } }
 
     private func choices(_ title: String, _ list: [(String, String, Bool)], _ action: Selector) -> NSMenuItem {
         let parent = NSMenuItem(title: title, action: nil, keyEquivalent: ""), menu = NSMenu()
@@ -402,6 +449,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             monitor.stop()
             windows.forEach { $0.orderOut(nil) }
         }
+        updateWatcher()
         scheduleSquirrel()
         render()
     }
@@ -450,7 +498,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func debugText() -> String {
         var lines = ["Source: \(activeSource)", "Stacks grouped by: \(stacksGroupedBy ?? "off")",
-                     "Scenery: \(settings.scenery) (\(scene)), moving: \(windows.map(\.overlayView.isMoving))"]
+                     "Scenery: \(settings.scenery) (\(scene)), world: \(watcher.world), moving: \(windows.map(\.overlayView.isMoving))"]
         if let lastError { lines.append("Error: \(lastError.localizedDescription)") }
         for s in NSScreen.screens {
             lines.append("Screen \(s.localizedName): frame=\(s.frame) scale=\(s.backingScaleFactor)")

@@ -1,11 +1,49 @@
 import SwiftUI
 
 struct SettingsView: View {
+    enum Tab { case scenery, effects }
     @ObservedObject var settings: Settings
+    @State var tab = Tab.scenery
     @State private var opensAtLogin = LoginItem.isOn
     private let columns = [GridItem](repeating: GridItem(.fixed(136), spacing: 14), count: 5)
 
     var body: some View {
+        TabView(selection: $tab) {
+            sceneries.tabItem { Text("Scenery") }.tag(Tab.scenery)
+            effects.tabItem { Text("Effects") }.tag(Tab.effects)
+        }
+        .padding(16).frame(width: 816).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var effects: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .top, spacing: 32) {
+                VStack(alignment: .leading, spacing: 18) { switches(.files); switches(.desktop); switches(.windows) }.frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 18) { switches(.mac); switches(.ground) }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack {
+                Button("Turn Everything On") { settings.switches = Switches() }.disabled(settings.switches.off.isEmpty)
+                Button("Turn Everything Off") { settings.switches.off.formUnion(Effect.allCases.map(\.rawValue)) }.disabled(Effect.allCases.allSatisfy { !settings.switches[$0] })
+            }
+        }
+        .padding(20).frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    /// A switch for the group, and one for everything in it.
+    private func switches(_ g: Effect.Group) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Toggle(isOn: $settings.switches[g]) { Text(g.title).font(.headline) }
+            ForEach(g.effects, id: \.self) { e in
+                let missing = settings.switches.missing(e)
+                Toggle(e.title, isOn: $settings.switches[e])
+                    .disabled(!settings.switches[g] || missing != nil)
+                    .help(missing.map { "Needs “\($0.title)”" } ?? "")
+                    .padding(.leading, 20)
+            }
+        }
+    }
+
+    private var sceneries: some View {
         VStack(alignment: .leading, spacing: 22) {
             group("Places", Scenery.places)
             group("Seasons", Scenery.seasons)
@@ -16,16 +54,11 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden()
             }
-            VStack(alignment: .leading, spacing: 10) {
-                Toggle("Play with the ground: click to plant or pick, shake the \(settings.scenery.scene().shakes), brush past", isOn: $settings.ground)
-                Toggle("Play on open windows: things land on them, and the \(settings.scenery.scene().visitor.lowercased()) runs along the top", isOn: $settings.windows)
-                Toggle("\(settings.scenery.scene().visitor) visits to files ignored for three months", isOn: $settings.visitors)
-                Toggle("Open at login", isOn: Binding(get: { opensAtLogin }, set: { LoginItem.set($0); opensAtLogin = LoginItem.isOn }))
-                    .disabled(!LoginItem.isInstalled && !opensAtLogin)
-                    .help(LoginItem.isInstalled ? "" : "Move Desktop Jungle to your Applications folder first")
-            }
+            Toggle("Open at login", isOn: Binding(get: { opensAtLogin }, set: { LoginItem.set($0); opensAtLogin = LoginItem.isOn }))
+                .disabled(!LoginItem.isInstalled && !opensAtLogin)
+                .help(LoginItem.isInstalled ? "" : "Move Desktop Jungle to your Applications folder first")
         }
-        .padding(24).frame(width: 784).fixedSize(horizontal: false, vertical: true)
+        .padding(20).frame(maxHeight: .infinity, alignment: .top)
     }
 
     private func group(_ title: String, _ list: [Scenery]) -> some View {
@@ -78,11 +111,11 @@ struct SettingsView: View {
 }
 
 final class SettingsWindow: NSWindow {
-    init(settings: Settings) {
+    init(settings: Settings, tab: SettingsView.Tab = .scenery) {
         super.init(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         title = "Desktop Jungle Settings"
         isReleasedWhenClosed = false
-        let host = NSHostingController(rootView: SettingsView(settings: settings))
+        let host = NSHostingController(rootView: SettingsView(settings: settings, tab: tab))
         contentViewController = host
         setContentSize(host.view.fittingSize)
         center()

@@ -106,10 +106,10 @@ final class ArtTests: XCTestCase {
         XCTAssertEqual(first.scenery, .jungle)
         var changes = 0
         first.onChange = { changes += 1 }
-        first.scenery = .ocean; first.style = .pixel; first.visitors = false
+        first.scenery = .ocean; first.style = .pixel; first.switches[.peeks] = false
         XCTAssertEqual(changes, 3)
         let second = Settings(store: store)
-        XCTAssertEqual(second.scenery, .ocean); XCTAssertEqual(second.style, .pixel); XCTAssertFalse(second.visitors)
+        XCTAssertEqual(second.scenery, .ocean); XCTAssertEqual(second.style, .pixel); XCTAssertFalse(second.effects.contains(.peeks)); XCTAssertTrue(second.effects.contains(.run))
     }
 
     func testSceneryComesAndGoesWithoutTouchingPlants() throws {
@@ -378,16 +378,20 @@ final class ArtTests: XCTestCase {
         guard let path = ProcessInfo.processInfo.environment["JUNGLE_SETTINGS"] else { throw XCTSkip("no JUNGLE_SETTINGS") }
         let name = "app.desktopjungle.tests.picture", store = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { store.removePersistentDomain(forName: name) }
-        let window = SettingsWindow(settings: Settings(store: store))
-        window.appearance = NSAppearance(named: .darkAqua)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
-        let view = try XCTUnwrap(window.contentView), rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.effectiveAppearance.performAsCurrentDrawingAppearance {
-            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-            NSColor.windowBackgroundColor.setFill(); view.bounds.fill()
+        let settings = Settings(store: store)
+        settings.switches[.props] = false; settings.switches[.windows] = false
+        for tab in [SettingsView.Tab.scenery, .effects] {
+            let window = SettingsWindow(settings: settings, tab: tab)
+            window.appearance = NSAppearance(named: .darkAqua)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            let view = try XCTUnwrap(window.contentView), rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.effectiveAppearance.performAsCurrentDrawingAppearance {
+                NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+                NSColor.windowBackgroundColor.setFill(); view.bounds.fill()
+            }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: tab == .scenery ? path : path.replacingOccurrences(of: ".png", with: "-effects.png")))
         }
-        view.cacheDisplay(in: view.bounds, to: rep)
-        try rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
     }
 
     /// Set JUNGLE_SHEET to a path to get a picture of all the art, for looking at.

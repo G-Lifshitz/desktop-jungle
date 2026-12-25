@@ -72,6 +72,7 @@ final class OverlayView: NSView {
     var onPointer: (() -> Void)?
     var groundMenu: (() -> NSMenu)?
     private var pointer: CGPoint?
+    private var partyUntil: Date?
 
     init(screen: NSScreen) {
         screenFrame = screen.frame
@@ -109,19 +110,40 @@ final class OverlayView: NSView {
     // MARK: Scenery
 
     /// nil icons means no scenery at all.
-    func setBackdrop(_ icons: [BackdropIcon]?, scene: Scene, style: ArtStyle) {
+    func setBackdrop(_ icons: [BackdropIcon]?, scene: Scene, style: ArtStyle, world: World = World(), effects: Effects = .all) {
+        let was = backdrop, world = world.only(effects)
         withoutAnimation {
-            if icons == nil || backdrop?.scene != scene || backdrop?.style != style {
-                backdrop.map { $0.back.removeFromSuperlayer(); $0.front.removeFromSuperlayer() }
+            if icons == nil || backdrop?.world != world || backdrop?.effects != effects || backdrop?.scene != scene || backdrop?.style != style {
+                backdrop.map { old in
+                    // The light changes slowly; a new scenery comes at once.
+                    if icons != nil, old.scene == scene, old.style == style, old.effects == effects, isMoving { fadeOut(old) } else { old.back.removeFromSuperlayer(); old.front.removeFromSuperlayer() }
+                }
                 backdrop = nil
             }
             guard let icons else { return }
-            let shown = backdrop ?? Backdrop(scene, style, size: bounds.size, floor: floor, pixelsPerPoint: pixelsPerPoint, garden: garden)
+            let shown = backdrop ?? Backdrop(scene, style, size: bounds.size, floor: floor, pixelsPerPoint: pixelsPerPoint, garden: garden, world: world, effects: effects)
             shown.show(icons, place: local)
             if backdrop == nil { layer?.addSublayer(shown.back); layer?.addSublayer(shown.front); backdrop = shown }
         }
         updateMotion()
+        if let was, let now = backdrop, was !== now, was.scene == now.scene, was.style == now.style, was.world.thirsty, !now.world.thirsty { now.perk(from: was.world) }
     }
+
+    private func fadeOut(_ old: Backdrop) {
+        old.setMoving(false)
+        for l in [old.back, old.front] {
+            let a = CABasicAnimation(keyPath: "opacity")
+            a.fromValue = 1; a.toValue = 0; a.duration = 1.5; a.fillMode = .forwards; a.isRemovedOnCompletion = false
+            l.add(a, forKey: "leave")
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { old.back.removeFromSuperlayer(); old.front.removeFromSuperlayer() }
+    }
+
+    /// The charger was plugged in.
+    func perk() { if isMoving, let b = backdrop { b.perk(from: b.world) } }
+
+    /// Waits a while for the desktop to be seen.
+    func party() { partyUntil = Date().addingTimeInterval(600); updateMotion() }
 
     /// Things only move while the desktop can be seen, and not when macOS is asked
     /// to save power or keep still.
@@ -130,7 +152,11 @@ final class OverlayView: NSView {
         let seen = visible ?? window?.occlusionState.contains(.visible) ?? false || UserDefaults.standard.bool(forKey: "moveUnseen")
         withoutAnimation {
             backdrop?.setMoving(seen && !ProcessInfo.processInfo.isLowPowerModeEnabled
-                && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+                && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !(backdrop?.world.thirsty ?? false))
+        }
+        if isMoving, let until = partyUntil {
+            partyUntil = nil
+            if Date() < until { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.backdrop?.party() } }
         }
     }
 
@@ -163,10 +189,20 @@ final class OverlayView: NSView {
     }
     override func menu(for event: NSEvent) -> NSMenu? { groundMenu?() }
 
-    private func moved(_ event: NSEvent) {
-        let p = convert(event.locationInWindow, from: nil)
+    func canBrush(at screenPoint: CGPoint) -> Bool {
+        screenFrame.contains(screenPoint) && backdrop?.canBrush(at: pt(screenPoint.x - screenFrame.minX, screenPoint.y - screenFrame.minY)) ?? false
+    }
+
+    /// The pointer went by while its clicks belong to Finder.
+    func passed(at screenPoint: CGPoint) { passed(pt(screenPoint.x - screenFrame.minX, screenPoint.y - screenFrame.minY)) }
+
+    private func passed(_ p: CGPoint) {
         if let pointer, hypot(p.x - pointer.x, p.y - pointer.y) < 200 { backdrop?.brush(from: pointer, to: p) }
         pointer = p
+    }
+
+    private func moved(_ event: NSEvent) {
+        passed(convert(event.locationInWindow, from: nil))
         if event.type == .mouseMoved { onPointer?() }
     }
 

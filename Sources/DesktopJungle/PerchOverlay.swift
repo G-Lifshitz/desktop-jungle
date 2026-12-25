@@ -46,7 +46,7 @@ final class PerchView: NSView {
 
     /// `level` is how much has gathered on each edge. Whatever was on an edge that
     /// moved away falls off if `shaken` says so.
-    func show(_ all: [(perch: Perch, level: Double)], scene: Scene, style: ArtStyle, shaken: Set<CGWindowID>, moving: Bool) {
+    func show(_ all: [(perch: Perch, level: Double)], scene: Scene, style: ArtStyle, shaken: Set<CGWindowID>, moving: Bool, falls: Bool = true) {
         if look.map({ $0 != (scene, style) }) ?? true { clear(); look = (scene, style) }
         let now = Dictionary(all.compactMap { a in here(a.perch).map { ($0, a.level) } }) { a, _ in a }
         CATransaction.begin(); CATransaction.setDisableActions(true)
@@ -54,7 +54,7 @@ final class PerchView: NSView {
             s.layer.removeFromSuperlayer(); strips[p] = nil
             if shaken.contains(p.window), s.level > 0, moving { shake(p, s.level, scene, style) }
         }
-        for (p, l) in falling where now[p] == nil || !moving { l.removeFromSuperlayer(); falling[p] = nil }
+        for (p, l) in falling where now[p] == nil || !moving || !falls { l.removeFromSuperlayer(); falling[p] = nil }
         if let r = runner, now[r.perch] == nil || !moving { r.layer.removeFromSuperlayer(); runner = nil }
         for (p, level) in now {
             let old = strips[p]
@@ -69,7 +69,7 @@ final class PerchView: NSView {
                 if old == nil { l.zPosition = 1; layer?.addSublayer(l) }
                 strips[p] = Strip(layer: l, level: level)
             }
-            if moving, falling[p] == nil, let f = fall(p, scene, style) { layer?.insertSublayer(f, at: 0); falling[p] = f }
+            if moving, falls, falling[p] == nil, let f = fall(p, scene, style) { layer?.insertSublayer(f, at: 0); falling[p] = f }
         }
         CATransaction.commit()
     }
@@ -193,7 +193,7 @@ final class PerchKeeper {
     private var windows: [PerchWindow] = []
     private var rests: [CGWindowID: Rest] = [:]
     private var timer: Timer?, dragMonitor: Any?, lastLook = Date.distantPast
-    private var look: (scene: Scene, style: ArtStyle)?
+    private var look: (scene: Scene, style: ArtStyle, effects: Effects)?
 
     /// How much has gathered after lying still for so many seconds.
     static func level(after seconds: Double) -> Double {
@@ -203,7 +203,7 @@ final class PerchKeeper {
     }
 
     /// nil turns it off.
-    func show(_ new: (scene: Scene, style: ArtStyle)?) {
+    func show(_ new: (scene: Scene, style: ArtStyle, effects: Effects)?) {
         look = new
         guard new != nil else { return stop() }
         if timer == nil { start() }
@@ -244,9 +244,9 @@ final class PerchKeeper {
             guard let rest = rests[p.window] else { return nil }
             let still = lastLook.timeIntervalSince(rest.since)
             // Nothing is drawn on a window that's on the move.
-            return still < 0.4 ? nil : (p, Self.level(after: still))
+            return still < 0.4 ? nil : (p, look.effects.contains(.settle) ? Self.level(after: still) : 0)
         }
-        for w in windows { w.perchView.show(perches, scene: look.scene, style: look.style, shaken: shaken, moving: canMove) }
+        for w in windows { w.perchView.show(perches, scene: look.scene, style: look.style, shaken: shaken, moving: canMove, falls: look.effects.contains(.land)) }
     }
 
     /// Notes which windows moved, and returns them.
@@ -264,7 +264,7 @@ final class PerchKeeper {
 
     /// Sends the visitor along a window. False if there's nowhere to run.
     func run() -> Bool {
-        guard let look, canMove, let place = windows.compactMap({ w in w.perchView.track.map { (w.perchView, $0) } }).randomElement() else { return false }
+        guard let look, look.effects.contains(.run), canMove, let place = windows.compactMap({ w in w.perchView.track.map { (w.perchView, $0) } }).randomElement() else { return false }
         place.0.run(on: place.1, scene: look.scene, style: look.style)
         return true
     }

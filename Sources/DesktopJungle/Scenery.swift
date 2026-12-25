@@ -52,20 +52,6 @@ enum Scene: String, CaseIterable {
         }
     }
 
-    /// What stands on the ground and can be shaken.
-    var shakes: String {
-        switch self {
-        case .jungle: return "leaves"
-        case .forest: return "pines"
-        case .desert: return "cacti"
-        case .snow: return "snowman"
-        case .ocean: return "coral"
-        case .spring: return "flowers"
-        case .summer: return "palm"
-        case .autumn: return "pumpkins"
-        }
-    }
-
     /// These put a little something on every file, not only neglected ones.
     var dressesFreshFiles: Bool { [.desert, .ocean, .summer].contains(self) }
 }

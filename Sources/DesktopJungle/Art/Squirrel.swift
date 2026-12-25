@@ -54,15 +54,15 @@ enum Squirrel {
     }
 
     /// The scenery's animal standing on (0,0), looking left.
-    static func animal(_ b: Brush, _ style: ArtStyle, _ scene: Scene, running fast: Bool) {
+    static func animal(_ b: Brush, _ style: ArtStyle, _ scene: Scene, running fast: Bool, asleep: Bool = false) {
         switch scene {
-        case .desert: DesertPainter.meerkat(b, style, blink: false, sway: 0)
-        case .ocean, .summer: OceanPainter.crab(b, style, blink: false, snap: fast ? 1 : 0)
-        case .snow: SeasonPainter.penguin(b, style, blink: false, flap: fast ? 0.7 : 0)
-        case .spring: SeasonPainter.rabbit(b, style, blink: false, nibble: 0)
-        case .jungle: if fast { TropicPainter.runningMonkey(b, style) } else { TropicPainter.monkey(b, style, blink: false, chew: 0) }
+        case .desert: DesertPainter.meerkat(b, style, blink: asleep, sway: 0)
+        case .ocean, .summer: OceanPainter.crab(b, style, blink: asleep, snap: fast ? 1 : 0)
+        case .snow: SeasonPainter.penguin(b, style, blink: asleep, flap: fast ? 0.7 : 0)
+        case .spring: SeasonPainter.rabbit(b, style, blink: asleep, nibble: 0)
+        case .jungle: if fast { TropicPainter.runningMonkey(b, style) } else { TropicPainter.monkey(b, style, blink: asleep, chew: 0) }
         case .forest, .autumn:
-            if fast { b.isolated { b.ctx.translateBy(x: 0, y: -6); running(b, style) } } else { sitting(b, style, nibble: 0, flick: 0, blink: false) }
+            if fast { b.isolated { b.ctx.translateBy(x: 0, y: -6); running(b, style) } } else { sitting(b, style, nibble: 0, flick: 0, blink: asleep) }
         }
     }
 

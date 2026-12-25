@@ -27,6 +27,7 @@ final class GroundPlay {
         for w in windows {
             let through = !w.overlayView.isPlayable(at: p)
             if w.ignoresMouseEvents != through { w.ignoresMouseEvents = through }
+            if through, w.overlayView.canBrush(at: p), IconHitTest.reachesDesktop(p) { w.overlayView.passed(at: p) }
         }
     }
 }
