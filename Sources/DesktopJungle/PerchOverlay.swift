@@ -167,11 +167,13 @@ final class PerchView: NSView {
         if right { animal.transform = CATransform3DMakeScale(-1, 1, 1) }
         let move = CAKeyframeAnimation(keyPath: "position")
         move.values = steps.map { x, y, _ in pt(right ? inset + x : p.width - inset - x, h / 2 - 4 * zoom + y) }
-        let running = PerchPainter.runner(scene, .run, style: style, scale: zoom * pixelsPerPoint), still = PerchPainter.runner(scene, .stop, style: style, scale: zoom * pixelsPerPoint)
-        guard let running, let still else { return }
+        let looks = Dictionary(uniqueKeysWithValues: PerchPainter.Pose.allCases.map { ($0, PerchPainter.runner(scene, $0, style: style, scale: zoom * pixelsPerPoint)) })
         let pose = CAKeyframeAnimation(keyPath: "contents")
-        let halt = (climb + stop / speed) / total, on = halt + pause / total
-        pose.values = [still, running, still, running]; pose.keyTimes = [0, climb / total, halt, on, 1].map { NSNumber(value: $0) }
+        pose.values = steps.enumerated().compactMap { i, s in
+            // Halfway through its stop it looks up.
+            let halt = Double(i) / 30 - climb - stop / speed
+            return looks[s.2 ? PerchPainter.stride(scene, s.0 / stride) : (pause * 0.4..<pause * 0.85).contains(halt) ? .up : .stop] ?? nil
+        }
         pose.calculationMode = .discrete
         // A waddle, or a lean into each hop.
         let sway = CAKeyframeAnimation(keyPath: "transform.rotation.z"), much = scene == .snow ? 0.13 : scene == .ocean || scene == .summer ? 0.05 : 0.09

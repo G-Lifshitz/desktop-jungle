@@ -367,6 +367,23 @@ final class ArtTests: XCTestCase {
         }
     }
 
+    /// Set JUNGLE_POSES to a path to get a picture of every animal's poses.
+    func testEveryAnimalMoves() throws {
+        for style in ArtStyle.allCases { for scene in Scene.allCases {
+            let all = PerchPainter.Pose.allCases.map { bytes(PerchPainter.runner(scene, $0, style: style, scale: 1)) }
+            XCTAssertEqual(Set(all).count, all.count, "\(scene) \(style): every pose looks different")
+        } }
+        guard let path = ProcessInfo.processInfo.environment["JUNGLE_POSES"] else { throw XCTSkip("no JUNGLE_POSES") }
+        let scenes: [Scene] = [.jungle, .forest, .desert, .snow, .ocean, .spring], z = 1.5
+        let out = try XCTUnwrap(Brush(width: 21 * 72 * z / 2 + 20, height: 6 * 60 * z * 2, scale: 1.2))
+        out.fill(CGPath(rect: CGRect(x: 0, y: 0, width: 3000, height: 3000), transform: nil), .hex(0x6E86A6))
+        for (row, scene) in scenes.enumerated() { for (s, style) in ArtStyle.allCases.enumerated() { for (i, pose) in PerchPainter.Pose.allCases.enumerated() {
+            let n = s * 7 + i, x = Double(n % 11) * 72 * z * 0.95, y = (Double(row) * 2 + Double(n / 11)) * 56 * z + 6
+            out.draw(try XCTUnwrap(PerchPainter.runner(scene, pose, style: style, scale: 3)), x: x, y: y, width: 72 * z, height: 52 * z)
+        } } }
+        try NSBitmapImageRep(cgImage: XCTUnwrap(out.image)).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
+    }
+
     /// Set JUNGLE_PERCH to a path to get a picture of what gathers on windows.
     func testPerchPicture() throws {
         guard let path = ProcessInfo.processInfo.environment["JUNGLE_PERCH"] else { throw XCTSkip("no JUNGLE_PERCH") }

@@ -143,11 +143,14 @@ enum OceanPainter {
         b.stroke(shape { p in p.move(to: pt(-2, 2)); p.addQuadCurve(to: pt(2.6, 3.4), control: pt(1.5, 0.6)) }, c.dark, 1)
     }
 
-    /// Stands on (0,0). `snap` opens the claws, 0 to 1.
-    static func crab(_ b: Brush, _ style: ArtStyle, blink: Bool, snap: Double) {
+    /// Stands on (0,0). `snap` opens the claws, 0 to 1. `step` is -1 or 1 on the move.
+    static func crab(_ b: Brush, _ style: ArtStyle, blink: Bool, snap: Double, step: Double = 0, look: Double = 0) {
         let c: Shades = (.hex(0xFF9A7A), .hex(0xE2513B), .hex(0x9E2A22)), ink = CGColor.hex(0x24160F)
         b.stroke(shape { p in
-            for d in [-1.0, 1] { for (i, r) in [(0.0, 12.0), (1, 14.5), (2, 12)] { p.move(to: pt(d * 6, -6 + i)); p.addQuadCurve(to: pt(d * r, 2 + i), control: pt(d * (r + 1), -7 + i * 2)) } }
+            for d in [-1.0, 1] { for (i, r) in [(0.0, 12.0), (1, 14.5), (2, 12)] { 
+                let s = step * d * (i == 1 ? -1 : 1)   // every other leg is in the air
+                p.move(to: pt(d * 6, -6 + i)); p.addQuadCurve(to: pt(d * r + s * 1.6, 2 + i - max(0, s) * 2.6), control: pt(d * (r + 1), -7 + i * 2))
+            } }
             for d in [-1.0, 1] { p.move(to: pt(d * 7, -8)); p.addQuadCurve(to: pt(d * 13, -15), control: pt(d * 14, -8)) }
             for d in [-1.0, 1] { p.move(to: pt(d * 3, -11)); p.addLine(to: pt(d * 3.6, -17)) }
         }, c.dark, 1.7)
@@ -165,7 +168,7 @@ enum OceanPainter {
         }, c, style)
         for d in [-1.0, 1] {
             b.circle(d * 3.6, -18, 2.3, blink ? c.main : .hex(0xFFFFFF))
-            if !blink { b.circle(d * 3.6 - 0.5, -18, 1.2, ink) }
+            if !blink { b.circle(d * 3.6 - 0.5, -18 - look, 1.2, ink) }
         }
         b.stroke(shape { p in p.move(to: pt(-2.6, -5.5)); p.addQuadCurve(to: pt(2.6, -5.5), control: pt(0, -3)) }, ink, 0.9)
     }

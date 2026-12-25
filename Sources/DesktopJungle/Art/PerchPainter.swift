@@ -93,13 +93,23 @@ enum PerchPainter {
         }
     }
 
-    enum Pose { case run, stop }
+    /// `run` and `step` are the two halves of a stride, `eat` and `chew` of a bite.
+    enum Pose: CaseIterable { case run, step, stop, blink, up, eat, chew }
+
+    /// Which half of the stride it's in after going this many strides.
+    static func stride(_ scene: Scene, _ q: Double) -> Pose {
+        let part = q - q.rounded(.down)
+        switch scene {
+        case .ocean, .summer, .snow: return part < 0.5 ? .run : .step   // one foot, then the other
+        default: return part > 0.12 && part < 0.72 ? .run : .step   // stretched while it's in the air
+        }
+    }
 
     /// Faces left, feet in the middle of the bottom edge.
     static func runner(_ scene: Scene, _ pose: Pose, style: ArtStyle, scale: Double) -> CGImage? {
         PixelArt.draw(width: runnerSize.width, height: runnerSize.height, origin: 0, style: style, scale: scale) { b in
             b.ctx.translateBy(x: runnerSize.width / 2, y: runnerSize.height - 5)
-            Squirrel.animal(b, style, scene, running: pose == .run)
+            Squirrel.animal(b, style, scene, pose)
         }
     }
 }

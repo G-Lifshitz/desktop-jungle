@@ -74,21 +74,21 @@ enum TropicPainter {
     private static let fur: Shades = (.hex(0xB07A4A), .hex(0x8A4B22), .hex(0x54300F)), skin = CGColor.hex(0xF7DCA4), ink = CGColor.hex(0x24160F)
 
     /// Sits on (0,0), looking left, with a banana. `chew` runs -1 to 1.
-    static func monkey(_ b: Brush, _ style: ArtStyle, blink: Bool, chew: Double, flick: Double = 0) {
+    static func monkey(_ b: Brush, _ style: ArtStyle, blink: Bool, chew: Double, flick: Double = 0, look: Double = 0) {
         b.isolated { b.ctx.translateBy(x: 5, y: 2); b.ctx.rotate(by: flick); tail(b, style) }
         b.solid(CGPath(ellipseIn: CGRect(x: -8, y: -16, width: 17, height: 21), transform: nil), fur, style)
         b.oval(-2, -5, 4.6, 7, skin)
         for x in [-6.0, 5] { b.solid(CGPath(ellipseIn: CGRect(x: x - 4.4, y: 0.4, width: 8, height: 4.6), transform: nil), fur, style) }
-        b.isolated { b.ctx.translateBy(x: -1, y: -21 + chew * 0.35); head(b, style, blink: blink) }
+        b.isolated { b.ctx.translateBy(x: -1, y: -21 + chew * 0.35); b.ctx.rotate(by: look * 0.32); head(b, style, blink: blink) }
         banana(b, -10.5, -13.4 + chew * 0.3, 10, -1.0, style)
         b.stroke(shape { p in p.move(to: pt(4, -11)); p.addQuadCurve(to: pt(-8.6, -11 + chew * 0.3), control: pt(-2, -4.5)) }, fur.dark, 2.8)
         b.circle(-8.8, -11.2 + chew * 0.3, 1.9, skin)
     }
 
     /// On all fours, running left.
-    static func runningMonkey(_ b: Brush, _ style: ArtStyle) {
+    static func runningMonkey(_ b: Brush, _ style: ArtStyle, gathered: Bool = false) {
         b.isolated { b.ctx.translateBy(x: 10, y: -9); b.ctx.rotate(by: 0.1); tail(b, style) }
-        for (x, dx, far) in [(-7.0, -6.0, true), (8, 7, true), (-5, -10, false), (9, 11, false)] {
+        for (x, dx, far) in gathered ? [(-7.0, 5.0, true), (8, -6, true), (-5, 0, false), (9, -1, false)] : [(-7.0, -6.0, true), (8, 7, true), (-5, -10, false), (9, 11, false)] {
             b.stroke(shape { p in p.move(to: pt(x, -7)); p.addQuadCurve(to: pt(x + dx, 3), control: pt(x + dx * 0.2, 0)) }, far ? fur.dark : fur.main, 3.2)
             b.circle(x + dx, 3, 1.9, skin)
         }

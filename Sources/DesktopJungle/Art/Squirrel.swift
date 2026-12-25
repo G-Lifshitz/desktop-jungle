@@ -49,20 +49,25 @@ enum Squirrel {
             b.ctx.translateBy(x: start.x + travel * q, y: start.y - 4 - 78 * q + 118 * q * q)
             b.ctx.rotate(by: dir * (-0.6 + 1.4 * q))
             if dir > 0 { b.ctx.scaleBy(x: -1, y: 1) }
-            animal(b, style, scene, running: true)
+            animal(b, style, scene, .run)
         }
     }
 
     /// The scenery's animal standing on (0,0), looking left.
-    static func animal(_ b: Brush, _ style: ArtStyle, _ scene: Scene, running fast: Bool, asleep: Bool = false) {
+    static func animal(_ b: Brush, _ style: ArtStyle, _ scene: Scene, _ pose: PerchPainter.Pose) {
+        let fast = pose == .run || pose == .step, gathered = pose == .step, shut = pose == .blink, look = pose == .up ? 1.0 : 0
+        let bite = pose == .eat ? 1.0 : pose == .chew ? -1 : 0
         switch scene {
-        case .desert: DesertPainter.meerkat(b, style, blink: asleep, sway: 0)
-        case .ocean, .summer: OceanPainter.crab(b, style, blink: asleep, snap: fast ? 1 : 0)
-        case .snow: SeasonPainter.penguin(b, style, blink: asleep, flap: fast ? 0.7 : 0)
-        case .spring: SeasonPainter.rabbit(b, style, blink: asleep, nibble: 0)
-        case .jungle: if fast { TropicPainter.runningMonkey(b, style) } else { TropicPainter.monkey(b, style, blink: asleep, chew: 0) }
+        case .desert:
+            if fast { DesertPainter.runningMeerkat(b, style, gathered: gathered) } else { DesertPainter.meerkat(b, style, blink: shut, sway: look * 0.35 + bite * 0.13) }
+        case .ocean, .summer: OceanPainter.crab(b, style, blink: shut, snap: fast ? 1 : bite == 0 ? 0 : 0.7 + 0.3 * bite, step: pose == .run ? 1 : gathered ? -1 : 0, look: look)
+        case .snow: SeasonPainter.penguin(b, style, blink: shut, flap: fast ? 0.7 : bite == 0 ? 0 : 0.6 + 0.4 * bite, step: pose == .run ? 1 : gathered ? -1 : 0, look: look)
+        case .spring:
+            if fast { SeasonPainter.runningRabbit(b, style, gathered: gathered) } else { SeasonPainter.rabbit(b, style, blink: shut, nibble: bite * 2, look: look) }
+        case .jungle:
+            if fast { TropicPainter.runningMonkey(b, style, gathered: gathered) } else { TropicPainter.monkey(b, style, blink: shut, chew: bite * 2, look: look) }
         case .forest, .autumn:
-            if fast { b.isolated { b.ctx.translateBy(x: 0, y: -6); running(b, style) } } else { sitting(b, style, nibble: 0, flick: 0, blink: asleep) }
+            if fast { b.isolated { b.ctx.translateBy(x: 0, y: -6); running(b, style, gathered: gathered) } } else { sitting(b, style, nibble: bite * 2, flick: bite * 0.03, blink: shut, look: look) }
         }
     }
 
@@ -140,13 +145,13 @@ enum Squirrel {
         }
     }
 
-    private static func sitting(_ b: Brush, _ style: ArtStyle, nibble: Double, flick: Double, blink: Bool) {
+    private static func sitting(_ b: Brush, _ style: ArtStyle, nibble: Double, flick: Double, blink: Bool, look: Double = 0) {
         let fur = Fur(style)
         b.isolated { b.ctx.rotate(by: flick); tail(b, style, fur) }
         part(b, style, shape { $0.addEllipse(in: CGRect(x: -7, y: -16, width: 15, height: 22)) }, fur)
         b.oval(-3, -5, 3.8, 7.5, fur.belly)
         b.isolated {
-            b.ctx.translateBy(x: -1.5, y: -20 + nibble * 0.35)
+            b.ctx.translateBy(x: -1.5, y: -20 + nibble * 0.35); b.ctx.rotate(by: look * 0.4)
             head(b, style, fur, blink: blink)
         }
         // Acorn, held up to the mouth.
@@ -160,10 +165,10 @@ enum Squirrel {
         }, fur.dark, 2.2)
     }
 
-    private static func running(_ b: Brush, _ style: ArtStyle) {
+    private static func running(_ b: Brush, _ style: ArtStyle, gathered: Bool) {
         let fur = Fur(style)
         b.isolated { b.ctx.translateBy(x: 6, y: 0); b.ctx.rotate(by: 0.5); b.ctx.scaleBy(x: 0.9, y: 0.9); tail(b, style, fur) }
-        for (x, dx) in [(-7.0, -7.0), (-4, -7.5), (8, 7), (5, 8)] {   // legs flung out
+        for (x, dx) in gathered ? [(-7.0, 3.0), (-4, 5), (8, -5), (5, -4)] : [(-7.0, -7.0), (-4, -7.5), (8, 7), (5, 8)] {   // legs under it or flung out
             b.stroke(shape { p in p.move(to: pt(x, 2)); p.addQuadCurve(to: pt(x + dx, 6), control: pt(x + dx * 0.3, 7)) }, fur.dark, 2.2)
         }
         part(b, style, shape { $0.addEllipse(in: CGRect(x: -11, y: -5.5, width: 23, height: 11)) }, fur)

@@ -114,7 +114,7 @@ enum SeasonPainter {
     }
 
     /// Stands on (0,0), looking left.
-    static func penguin(_ b: Brush, _ style: ArtStyle, blink: Bool, flap: Double) {
+    static func penguin(_ b: Brush, _ style: ArtStyle, blink: Bool, flap: Double, step: Double = 0, look: Double = 0) {
         let coat: Shades = (.hex(0x55687E), .hex(0x2B3A4C), .hex(0x16202C))
         for d in [-1.0, 1] {
             b.isolated {
@@ -122,16 +122,19 @@ enum SeasonPainter {
                 b.solid(CGPath(ellipseIn: CGRect(x: -2.2, y: -1, width: 4.4, height: 13), transform: nil), coat, style)
             }
         }
+        for d in [-1.0, 1] { b.oval(d * 4 - 1.4, 3.4 - max(0, step * d) * 2.2, 4, 1.6, .hex(0xF08A3C)) }
         b.solid(shape { p in
-            p.move(to: pt(-9, 4)); p.addCurve(to: pt(0, -30), control1: pt(-11, -10), control2: pt(-9.5, -30))
-            p.addCurve(to: pt(9, 4), control1: pt(9.5, -30), control2: pt(11, -10)); p.closeSubpath()
+            p.move(to: pt(-8, 1.6)); p.addCurve(to: pt(0, -30), control1: pt(-12, -10), control2: pt(-9.5, -30))
+            p.addCurve(to: pt(8, 1.6), control1: pt(9.5, -30), control2: pt(12, -10)); p.addQuadCurve(to: pt(-8, 1.6), control: pt(0, 4.4)); p.closeSubpath()
         }, coat, style)
-        b.oval(-1, -7, 6.6, 11, .hex(0xFFFFFF))
+        b.oval(-1, -7.6, 6.6, 10, .hex(0xFFFFFF))
+        b.ctx.saveGState(); b.ctx.translateBy(x: -look * 0.6, y: -look * 2.2)
         b.oval(-4.2, -21, 3.4, 4.2, .hex(0xFFFFFF)); b.oval(1.8, -21, 3.2, 4.2, .hex(0xFFFFFF))
         for x in [-4.2, 1.4] {
             if blink { b.stroke(shape { p in p.move(to: pt(x - 1.3, -21.4)); p.addLine(to: pt(x + 1.3, -21.4)) }, .hex(0x24160F), 0.8) } else { b.circle(x, -21.4, style == .pixel ? 1.5 : 1.25, .hex(0x24160F)) }
         }
-        b.fill(shape { p in p.move(to: pt(-3.4, -18.8)); p.addLine(to: pt(1, -18.8)); p.addLine(to: pt(-2.6, -14.6)); p.closeSubpath() }, .hex(0xF08A3C))
+        b.fill(shape { p in p.move(to: pt(-3.4, -18.8)); p.addLine(to: pt(1, -18.8)); p.addLine(to: pt(-2.6 - look * 2.4, -14.6 - look * 2.6)); p.closeSubpath() }, .hex(0xF08A3C))
+        b.ctx.restoreGState()
         b.fill(CGPath(roundedRect: CGRect(x: -8, y: -14.6, width: 16, height: 3.2), cornerWidth: 1.6, cornerHeight: 1.6, transform: nil), .hex(0xDC3F36))
         b.fill(CGPath(roundedRect: CGRect(x: 3.2, y: -13.6, width: 3.4, height: 8.5), cornerWidth: 1, cornerHeight: 1, transform: nil), .hex(0xDC3F36))
     }
@@ -186,14 +189,43 @@ enum SeasonPainter {
     }
 
     /// Sits on (0,0), looking left. `nibble` runs -1 to 1.
-    static func rabbit(_ b: Brush, _ style: ArtStyle, blink: Bool, nibble: Double) {
-        let fur: Shades = (.hex(0xFFFFFF), .hex(0xEFE3D2), .hex(0xC4AE92)), pink = CGColor.hex(0xF8A8C4), ink = CGColor.hex(0x24160F)
+    static func rabbit(_ b: Brush, _ style: ArtStyle, blink: Bool, nibble: Double, look: Double = 0) {
         b.circle(9, -2, 3.4, .hex(0xFFFFFF))
         b.solid(CGPath(ellipseIn: CGRect(x: -8, y: -15, width: 17, height: 21), transform: nil), fur, style)
         b.oval(-3, -4, 4, 6.5, .hex(0xFFFFFF))
+        b.isolated {
+            b.ctx.translateBy(x: 0, y: -14); b.ctx.rotate(by: look * 0.34); b.ctx.translateBy(x: 0, y: 14)
+            head(b, style, blink: blink, ears: nibble * 0.03)
+        }
+        // A carrot.
+        b.isolated {
+            b.ctx.translateBy(x: -8.5, y: -12.4 + nibble * 0.4); b.ctx.rotate(by: 0.5)
+            b.stroke(shape { p in for d in [-1.5, 0, 1.5] { p.move(to: pt(5, 0)); p.addLine(to: pt(8.5, d)) } }, .hex(0x3F9A50), 1)
+            b.solid(shape { p in p.move(to: pt(-4, 0)); p.addLine(to: pt(5, -1.9)); p.addQuadCurve(to: pt(5, 1.9), control: pt(6.4, 0)); p.closeSubpath() }, (.hex(0xFFB866), .hex(0xF08A3C), .hex(0xB8501F)), style)
+        }
+        b.stroke(shape { p in p.move(to: pt(-1.5, -10.5)); p.addQuadCurve(to: pt(-6, -10.6), control: pt(-4, -8.6)) }, fur.dark, 2)
+    }
+
+    /// Hopping left.
+    static func runningRabbit(_ b: Brush, _ style: ArtStyle, gathered: Bool) {
+        b.circle(14, -10, 3.4, .hex(0xFFFFFF))
+        for (x, dx, w) in gathered ? [(-7.0, 4.0, 2.8), (8, -9, 4)] : [(-8.0, -9.0, 2.8), (9, 10, 4)] {
+            b.stroke(shape { p in p.move(to: pt(x, -5)); p.addQuadCurve(to: pt(x + dx, 2.6), control: pt(x + dx * 0.2, 1)) }, fur.dark, w)
+        }
+        b.solid(shape { p in
+            p.move(to: pt(-13, -7)); p.addCurve(to: pt(14, -6), control1: pt(-9, -16), control2: pt(11, gathered ? -23 : -17)); p.addCurve(to: pt(-13, -7), control1: pt(14, 1), control2: pt(-10, 1)); p.closeSubpath()
+        }, fur, style)
+        b.oval(7, -6, 6, 5.4, fur.main); b.oval(-3, -3.4, 7, 2, .hex(0xFFFFFF))
+        b.isolated { b.ctx.translateBy(x: -11, y: 4.5); head(b, style, blink: false, ears: gathered ? 0.5 : 0.95) }
+    }
+
+    private static let fur: Shades = (.hex(0xFFFFFF), .hex(0xEFE3D2), .hex(0xC4AE92)), pink = CGColor.hex(0xF8A8C4), ink = CGColor.hex(0x24160F)
+
+    /// `ears` is how far back they lie.
+    private static func head(_ b: Brush, _ style: ArtStyle, blink: Bool, ears: Double) {
         for (x, tilt) in [(1.8, 0.24), (-3, -0.06)] {
             b.isolated {
-                b.ctx.translateBy(x: x, y: -22); b.ctx.rotate(by: tilt + nibble * 0.03)
+                b.ctx.translateBy(x: x, y: -22); b.ctx.rotate(by: tilt + ears)
                 b.solid(CGPath(ellipseIn: CGRect(x: -2.5, y: -15, width: 5, height: 17), transform: nil), fur, style)
                 b.oval(-0.3, -6.5, 1.1, 5.4, pink)
             }
@@ -204,13 +236,6 @@ enum SeasonPainter {
             if style != .pixel { b.circle(-4.6, -20.2, 0.55, .hex(0xFFFFFF)) }
         }
         b.circle(-9, -17.8, 1.1, pink)
-        // A carrot.
-        b.isolated {
-            b.ctx.translateBy(x: -8.5, y: -12.4 + nibble * 0.4); b.ctx.rotate(by: 0.5)
-            b.stroke(shape { p in for d in [-1.5, 0, 1.5] { p.move(to: pt(5, 0)); p.addLine(to: pt(8.5, d)) } }, .hex(0x3F9A50), 1)
-            b.solid(shape { p in p.move(to: pt(-4, 0)); p.addLine(to: pt(5, -1.9)); p.addQuadCurve(to: pt(5, 1.9), control: pt(6.4, 0)); p.closeSubpath() }, (.hex(0xFFB866), .hex(0xF08A3C), .hex(0xB8501F)), style)
-        }
-        b.stroke(shape { p in p.move(to: pt(-1.5, -10.5)); p.addQuadCurve(to: pt(-6, -10.6), control: pt(-4, -8.6)) }, fur.dark, 2)
     }
 
     // MARK: Autumn

@@ -181,7 +181,7 @@ enum WorldPainter {
         let w = PerchPainter.runnerSize.width, h = PerchPainter.runnerSize.height + (hat ? 22 : 0)
         return PixelArt.draw(width: w, height: h, origin: 0, style: style, scale: scale) { b in
             b.ctx.translateBy(x: w / 2, y: h - 5)
-            Squirrel.animal(b, style, scene, running: false, asleep: asleep)
+            Squirrel.animal(b, style, scene, asleep ? .blink : .stop)
             guard hat else { return }
             let (x, y) = { () -> (Double, Double) in
                 switch scene { case .ocean, .summer: return (0, -12); case .snow: return (-1, -29); case .spring: return (-6, -25); case .desert: return (0, -27); case .jungle: return (-1, -29); default: return (-2, -27) }
