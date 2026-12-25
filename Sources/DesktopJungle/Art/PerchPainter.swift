@@ -97,7 +97,7 @@ enum PerchPainter {
     enum Pose: CaseIterable { case run, step, stop, blink, up, eat, chew }
 
     /// Which half of the stride it's in after going this many strides.
-    static func stride(_ scene: Scene, _ q: Double) -> Pose {
+    static func pose(_ scene: Scene, strides q: Double) -> Pose {
         let part = q - q.rounded(.down)
         switch scene {
         case .ocean, .summer, .snow: return part < 0.5 ? .run : .step   // one foot, then the other

@@ -172,7 +172,7 @@ final class PerchView: NSView {
         pose.values = steps.enumerated().compactMap { i, s in
             // Halfway through its stop it looks up.
             let halt = Double(i) / 30 - climb - stop / speed
-            return looks[s.2 ? PerchPainter.stride(scene, s.0 / stride) : (pause * 0.4..<pause * 0.85).contains(halt) ? .up : .stop] ?? nil
+            return looks[s.2 ? PerchPainter.pose(scene, strides: s.0 / stride) : (pause * 0.4..<pause * 0.85).contains(halt) ? .up : .stop] ?? nil
         }
         pose.calculationMode = .discrete
         // A waddle, or a lean into each hop.
