@@ -20,9 +20,9 @@ final class Settings: ObservableObject {
             var old = Switches()
             func wasOff(_ key: String) -> Bool { store.object(forKey: key) != nil && !store.bool(forKey: key) }
             if wasOff("squirrels") { old[.peeks] = false; old[.run] = false }
-            if wasOff("windows") { old[.windows] = false }
-            if wasOff("ground") { old[.ground] = false }
-            if wasOff("world") { old[.mac] = false }
+            if wasOff("windows") { Effects.windows.forEach { old[$0] = false } }
+            if wasOff("ground") { Effects.ground.forEach { old[$0] = false } }
+            if wasOff("world") { Effects.world.forEach { old[$0] = false } }
             switches = old
         }
     }

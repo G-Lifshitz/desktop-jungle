@@ -98,7 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         scheduleSquirrel()
     }
 
-    private func updateWatcher() { if enabled, started, effects.has(.mac) { watcher.start() } else { watcher.stop() } }
+    private func updateWatcher() { if enabled, started, !effects.isDisjoint(with: .world) { watcher.start() } else { watcher.stop() } }
 
     @objc private func showWelcome() {
         if welcome == nil {
@@ -250,8 +250,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let ids = Set(placements.map(\.id))
         plants = plants.filter { ids.contains($0.key) }
         let dressed = enabled && started ? placements.compactMap(backdropIcon) : nil
-        perches.show(enabled && started && effects.has(.windows) ? (scene, settings.style, effects) : nil)
-        groundPlay.show(enabled && started && effects.has(.ground) ? windows : [])
+        perches.show(enabled && started && !effects.isDisjoint(with: .windows) ? (scene, settings.style, effects) : nil)
+        groundPlay.show(enabled && started && !effects.isDisjoint(with: .ground) ? windows : [])
         for w in windows {
             w.overlayView.visitors = effects.contains(.peeks)
             w.overlayView.items = enabled ? items : []
@@ -346,52 +346,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Built only when opened, so background refreshes don't touch it.
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let statusLine = NSMenuItem(title: status, action: nil, keyEquivalent: "")
-        statusLine.isEnabled = false
-        menu.addItem(statusLine)
+        // Only when something's wrong.
         if !AXIsProcessTrusted() {
-            menu.addItem(item("Finish Setting Up…", #selector(showWelcome)))
+            menu.addItem(item("Finish Setup…", #selector(showWelcome)))
+            menu.addItem(.separator())
+        } else if let lastError {
+            menu.addItem(NSMenuItem(title: "⚠️ \(lastError.localizedDescription)", action: nil, keyEquivalent: ""))
+            menu.addItem(.separator())
         }
+        menu.addItem(item("Show Desktop Jungle", #selector(toggleEnabled), state: enabled))
         menu.addItem(.separator())
-        menu.addItem(item("Show Jungle", #selector(toggleEnabled), state: enabled))
-        menu.addItem(.separator())
-        menu.addItem(choices("Scenery", (Scenery.places + Scenery.seasons).map { ($0.title, $0.rawValue, $0 == settings.scenery) }, #selector(pickScenery(_:))))
+        let scenery = choices("Scenery", (Scenery.places + Scenery.seasons).map { ($0.title, $0.rawValue, $0 == settings.scenery) }, #selector(pickScenery(_:)))
+        scenery.submenu?.insertItem(.separator(), at: Scenery.places.count)
+        menu.addItem(scenery)
         menu.addItem(choices("Style", ArtStyle.allCases.map { ($0.title, $0.rawValue, $0 == settings.style) }, #selector(pickStyle(_:))))
+        menu.addItem(submenu("Preview", previews()))
+        menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(showSettings), key: ","))
+        menu.addItem(submenu("Help", [item("Welcome Guide", #selector(showWelcome)), .separator(), item("Refresh Desktop", #selector(refreshNow), key: "r"), item("Copy Debug Info", #selector(copyDebug))]))
         menu.addItem(.separator())
-        let call = item("Call a \(scene.visitor)", #selector(callSquirrel))
-        if squirrelHomes.isEmpty && !effects.contains(.run) { call.action = nil; call.toolTip = effects.contains(.peeks) ? "\(scene.visitor)s need a file ignored for three months" : "Animals are switched off in Settings" }
-        menu.addItem(call)
-        menu.addItem(.separator())
-        menu.addItem(item("Pretend Everything Is Old", #selector(toggleDemo), state: scanner.demoAges))
-        menu.addItem(pretendMenu())
-        let bloom = item("Preview Bloom", #selector(previewBloom))
-        if !effects.contains(.bloom) { bloom.action = nil; bloom.toolTip = "Switched off in Settings" }
-        menu.addItem(bloom)
-        menu.addItem(item("Refresh Now", #selector(refreshNow), key: "r"))
-        menu.addItem(item("Copy Debug Info", #selector(copyDebug)))
-        menu.addItem(.separator())
-        menu.addItem(item("Welcome Window…", #selector(showWelcome)))
         menu.addItem(item("Quit Desktop Jungle", #selector(quit), key: "q"))
     }
 
-    /// To see what the Mac can do to the scenery without waiting for it.
-    private func pretendMenu() -> NSMenuItem {
-        let parent = NSMenuItem(title: "Pretend My Mac Is…", action: nil, keyEquivalent: ""), menu = NSMenu(), now = watcher.pretend
-        guard effects.has(.mac), enabled, started else { return parent }
-        menu.addItem(item("In Its Own Time", #selector(pretendLight(_:)), state: now.light == nil))
-        /// Greyed out if it's switched off in Settings.
-        func add(_ mi: NSMenuItem, _ e: Effect) { if !effects.contains(e) { mi.action = nil; mi.toolTip = "Switched off in Settings" }; menu.addItem(mi) }
-        for l in World.Light.allCases {
-            let mi = item(["dawn": "At Dawn", "day": "In Daylight", "dusk": "At Dusk", "night": "In the Night"][l.rawValue]!, #selector(pretendLight(_:)), state: now.light == l)
-            mi.representedObject = l.rawValue; add(mi, .light)
+    /// To see things without waiting for them. Greyed out if they can't happen now.
+    private func previews() -> [NSMenuItem] {
+        let now = watcher.pretend, live = enabled && started
+        func add(_ title: String, _ action: Selector, _ possible: Bool, state: Bool? = nil, value: String? = nil, tag: Int = 0) -> NSMenuItem {
+            let mi = item(title, action, state: state)
+            mi.representedObject = value; mi.tag = tag
+            if !live || !possible { mi.action = nil }
+            return mi
         }
-        menu.addItem(.separator())
-        for (i, (title, on)) in [("Low on Battery", now.thirsty), ("Hot and Busy", now.hot), ("Nearly Full", now.crowded), ("Weeks Without a Restart", now.webs)].enumerated() {
-            let mi = item(title, #selector(pretendState(_:)), state: on); mi.tag = i; add(mi, [.battery, .heat, .disk, .webs][i])
-        }
-        menu.addItem(.separator())
-        add(item("Back After a Long Break", #selector(pretendReturn)), .party)
+        let lights = World.Light.allCases.map { add($0.rawValue.capitalized, #selector(pretendLight(_:)), effects.contains(.light), state: now.light == $0, value: $0.rawValue) }
+        let time = submenu("Time of Day", [add("Current Time", #selector(pretendLight(_:)), effects.contains(.light), state: now.light == nil), .separator()] + lights)
+        return [
+            add(scene.visitor, #selector(callSquirrel), !squirrelHomes.isEmpty || effects.contains(.run)),
+            add("Flowers", #selector(previewBloom), effects.contains(.bloom)),
+            add("Party", #selector(pretendReturn), effects.contains(.party)),
+            .separator(),
+            add("All Files Old", #selector(toggleDemo), effects.contains(.growth), state: scanner.demoAges),
+            time,
+            add("Low Battery", #selector(pretendState(_:)), effects.contains(.battery), state: now.thirsty, tag: 0),
+            add("Hot or Busy Mac", #selector(pretendState(_:)), effects.contains(.heat), state: now.hot, tag: 1),
+            add("Disk Almost Full", #selector(pretendState(_:)), effects.contains(.disk), state: now.crowded, tag: 2),
+            add("Not Restarted for Days", #selector(pretendState(_:)), effects.contains(.webs), state: now.webs, tag: 3)
+        ]
+    }
+
+    private func submenu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
+        let parent = NSMenuItem(title: title, action: nil, keyEquivalent: ""), menu = NSMenu()
+        menu.items = items
         parent.submenu = menu
         return parent
     }
@@ -427,10 +431,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// The ground takes right-clicks too, so it offers something of its own.
     private func groundMenu() -> NSMenu {
-        let menu = NSMenu(), clear = item("Clear What I Planted", #selector(clearGarden))
+        let menu = NSMenu(), clear = item("Remove All Plants", #selector(clearGarden))
         if !windows.contains(where: \.overlayView.hasGarden) { clear.action = nil }
         menu.addItem(clear)
-        menu.addItem(item("Call a \(scene.visitor)", #selector(callSquirrel)))
+        menu.addItem(item("Show \(scene.visitor)", #selector(callSquirrel)))
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(showSettings)))
         return menu

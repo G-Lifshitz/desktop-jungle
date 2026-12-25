@@ -52,7 +52,7 @@ overgrown in its own way.
   fall off when you move them. Now and then an animal runs along the top.
 
 What you plant stays until you pick it, or
-right-click the ground and choose **Clear What I Planted**.
+right-click the ground and choose **Remove All Plants**.
 
 ## Your Mac changes the world
 
@@ -65,13 +65,12 @@ right-click the ground and choose **Clear What I Planted**.
 | 🎉 **You come back after a long break** | you catch the animals having a party |
 | 🕸️ **It's been days without a restart** | cobwebs grow in the corners |
 
-See any of them right away with **Pretend My Mac Is…** in the 🌿 menu.
+See any of them right away under **Preview** in the 🌿 menu.
 
 ## Keep only what you like
 
-Everything has its own switch in **Settings… > Effects**: the volcano, the snow, the owl,
-the fireflies, the piles on your windows, all of it. Turn off a whole group, or everything
-at once.
+Everything has its own switch in **Settings…**: the volcano, the snow, the owl, the
+fireflies, the piles on your windows, all of it.
 
 ## Pick a style
 
@@ -129,11 +128,11 @@ Turn off **Open at login** in Settings, quit, and move the app to the Trash.
 
 ## Things to try
 
-- 🐒 **Call a Monkey** if you can't wait for one. They come by every few minutes. Other sceneries send their own animal.
-- 🕰️ **Pretend Everything Is Old** to see a jungle on a tidy desktop.
-- 🌸 **Preview Bloom** to make everything flower without touching a file.
+- 🐒 **Monkey** if you can't wait for one. They come by every few minutes. Other sceneries send their own animal.
+- 🕰️ **All Files Old** to see a jungle on a tidy desktop.
+- 🌸 **Flowers** to make everything flower without touching a file.
 
-All of them are in the 🌿 menu.
+All of them are under **Preview** in the 🌿 menu.
 
 <details>
 <summary><b>How it works</b></summary>

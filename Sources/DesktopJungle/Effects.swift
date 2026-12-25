@@ -9,65 +9,6 @@ enum Effect: String, CaseIterable {
     case settle, land, run
     case light, darkness, moon, owl, sleeper, glow, battery, heat, disk, party, webs
 
-    enum Group: String, CaseIterable {
-        case files = "group.files", desktop = "group.desktop", ground = "group.ground", windows = "group.windows", mac = "group.mac"
-
-        var title: String {
-            switch self {
-            case .files: return "Files you ignore"
-            case .desktop: return "On the desktop"
-            case .ground: return "Play with the ground"
-            case .windows: return "On open windows"
-            case .mac: return "Your Mac changes the world"
-            }
-        }
-        var effects: [Effect] { Effect.allCases.filter { $0.group == self } }
-    }
-
-    var group: Group {
-        switch self {
-        case .growth, .bloom, .peeks: return .files
-        case .hills, .props, .toppings, .volcano, .drift, .fireflies, .butterflies, .fish, .roller: return .desktop
-        case .plant, .shake, .brush: return .ground
-        case .settle, .land, .run: return .windows
-        case .light, .darkness, .moon, .owl, .sleeper, .glow, .battery, .heat, .disk, .party, .webs: return .mac
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .growth: return "Old files get overgrown"
-        case .bloom: return "They bloom when you deal with them"
-        case .peeks: return "Animals live in the oldest ones"
-        case .hills: return "The ground"
-        case .props: return "Trees, cacti, coral and the snowman"
-        case .toppings: return "Snow, leaves and petals on icons"
-        case .volcano: return "The jungle's volcano"
-        case .drift: return "Falling snow, leaves and petals, and bubbles"
-        case .fireflies: return "Fireflies in the evening"
-        case .butterflies: return "Butterflies by day"
-        case .fish: return "Passing fish"
-        case .roller: return "The tumbleweed and the beach ball"
-        case .plant: return "Click to plant and pick"
-        case .shake: return "Click to shake, kick and wake things"
-        case .brush: return "Things sway as you brush past"
-        case .settle: return "Snow, leaves and sand pile up"
-        case .land: return "Bits fall onto them"
-        case .run: return "Animals run along the top"
-        case .light: return "Dawn, day, dusk and night"
-        case .darkness: return "Night and dusk color the whole desktop"
-        case .moon: return "The moon and stars"
-        case .owl: return "The owl"
-        case .sleeper: return "A sleeping animal"
-        case .glow: return "Glowing mushrooms and jellyfish"
-        case .battery: return "Wilts when the battery is low"
-        case .heat: return "Reacts when your Mac is hot or busy"
-        case .disk: return "Gets crowded when the disk is nearly full"
-        case .party: return "A party when you're back from a long break"
-        case .webs: return "Cobwebs after days without a restart"
-        }
-    }
-
     /// What has to be on for this one to make sense.
     var needs: [Effect] {
         switch self {
@@ -79,24 +20,59 @@ enum Effect: String, CaseIterable {
         default: return []
         }
     }
+
+    // The scenery's own parts, in the order Settings lists them.
+    static let byDay: [Effect] = [.hills, .props, .volcano, .drift, .toppings, .butterflies, .fish, .roller]
+    static let byNight: [Effect] = [.fireflies, .glow, .owl, .sleeper]
+
+    /// What this part is called in a scenery. nil if that scenery hasn't got it.
+    func name(in scene: Scene) -> String? {
+        switch self {
+        case .hills: return [.ocean: "Sea floor", .summer: "Beach"][scene] ?? "Ground"
+        case .props:
+            switch scene {
+            case .jungle: return "Banana plants"
+            case .forest: return "Pine trees"
+            case .desert: return "Cacti"
+            case .ocean: return "Coral"
+            case .snow: return "Snowman"
+            case .spring: return "Flowers"
+            case .summer: return "Palm trees"
+            case .autumn: return "Pumpkins"
+            }
+        case .volcano: return scene == .jungle ? "Volcano" : nil
+        case .drift: return [.snow: "Falling snow", .autumn: "Falling leaves", .spring: "Falling petals", .forest: "Falling pine needles", .ocean: "Bubbles"][scene]
+        case .toppings: return [.snow: "Snow on icons", .autumn: "Leaves on icons", .spring: "Petals on icons", .forest: "Pine needles on icons"][scene]
+        case .butterflies: return [.jungle, .forest, .spring, .summer].contains(scene) ? "Butterflies" : nil
+        case .fish: return scene == .ocean ? "Fish" : nil
+        case .roller: return [.desert: "Tumbleweed", .summer: "Beach ball"][scene]
+        case .fireflies: return [.jungle, .forest, .spring, .summer, .autumn].contains(scene) ? "Fireflies" : nil
+        case .glow: return scene == .ocean ? "Jellyfish" : [.jungle, .forest, .spring, .autumn].contains(scene) ? "Glowing mushrooms" : nil
+        case .owl: return scene == .ocean ? nil : "Owl"
+        case .sleeper: return "Sleeping \(scene.visitor.lowercased())"
+        default: return nil
+        }
+    }
 }
 
 typealias Effects = Set<Effect>
 
 extension Effects {
     static let all = Effects(Effect.allCases)
-    func has(_ g: Effect.Group) -> Bool { contains { $0.group == g } }
+    static let ground: Effects = [.plant, .shake, .brush]
+    static let windows: Effects = [.settle, .land, .run]
+    /// The ones that depend on the time or how the Mac is doing.
+    static let world: Effects = [.light, .battery, .heat, .disk, .party, .webs]
 }
 
-/// What the user switched off. New effects start switched on. A group's own switch
-/// leaves the choices inside it as they were.
+/// What the user switched off. New effects start switched on.
 struct Switches: Equatable {
     var off: Set<String> = []
-    subscript(_ e: Effect) -> Bool { get { !off.contains(e.rawValue) } set { set(e.rawValue, newValue) } }
-    subscript(_ g: Effect.Group) -> Bool { get { !off.contains(g.rawValue) } set { set(g.rawValue, newValue) } }
-    private mutating func set(_ key: String, _ on: Bool) { if on { off.remove(key) } else { off.insert(key) } }
-
-    func isOn(_ e: Effect) -> Bool { self[e] && self[e.group] && e.needs.allSatisfy(isOn) }
+    subscript(_ e: Effect) -> Bool {
+        get { !off.contains(e.rawValue) }
+        set { if newValue { off.remove(e.rawValue) } else { off.insert(e.rawValue) } }
+    }
+    func isOn(_ e: Effect) -> Bool { self[e] && e.needs.allSatisfy(isOn) }
     var effects: Effects { Effects(Effect.allCases.filter(isOn)) }
     /// The first thing that keeps this one from working, if any.
     func missing(_ e: Effect) -> Effect? { e.needs.first { !isOn($0) } }

@@ -373,24 +373,20 @@ final class ArtTests: XCTestCase {
         }
     }
 
-    /// Set JUNGLE_SETTINGS to a path to get a picture of the settings window.
-    func testSettingsPicture() throws {
-        guard let path = ProcessInfo.processInfo.environment["JUNGLE_SETTINGS"] else { throw XCTSkip("no JUNGLE_SETTINGS") }
+    /// Set JUNGLE_SETTINGS to a folder to get pictures of the settings window.
+    func testSettingsPictures() throws {
+        guard let folder = ProcessInfo.processInfo.environment["JUNGLE_SETTINGS"] else { throw XCTSkip("no JUNGLE_SETTINGS") }
         let name = "app.desktopjungle.tests.picture", store = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { store.removePersistentDomain(forName: name) }
-        let settings = Settings(store: store)
-        settings.switches[.props] = false; settings.switches[.windows] = false
-        for tab in [SettingsView.Tab.scenery, .effects] {
-            let window = SettingsWindow(settings: settings, tab: tab)
-            window.appearance = NSAppearance(named: .darkAqua)
-            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
-            let view = try XCTUnwrap(window.contentView), rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-            view.effectiveAppearance.performAsCurrentDrawingAppearance {
-                NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-                NSColor.windowBackgroundColor.setFill(); view.bounds.fill()
-            }
-            view.cacheDisplay(in: view.bounds, to: rep)
-            try rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: tab == .scenery ? path : path.replacingOccurrences(of: ".png", with: "-effects.png")))
+        for page in SettingsWindow.Page.allCases {
+            let window = SettingsWindow(settings: Settings(store: store), page: page)
+            window.orderFrontRegardless()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            p.arguments = ["-x", "-o", "-l\(window.windowNumber)", "\(folder)/\(page.rawValue).png"]
+            try p.run(); p.waitUntilExit()
+            window.orderOut(nil)
         }
     }
 

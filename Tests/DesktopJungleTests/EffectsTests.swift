@@ -63,17 +63,30 @@ final class EffectsTests: XCTestCase {
         XCTAssertEqual(noPlanting.garden[.forest].count, 1, "what was planted is kept for later")
     }
 
-    func testGroupsKeepTheChoicesInsideThem() {
+    func testSwitchingOneOffTakesWhatNeedsItAlong() {
         var s = Switches()
         XCTAssertEqual(s.effects, .all)
-        s[.volcano] = false; s[.desktop] = false
-        XCTAssertFalse(s.isOn(.drift)); XCTAssertFalse(s.isOn(.plant), "nothing to plant in")
-        s[.desktop] = true
-        XCTAssertEqual(s.effects, Effects.all.subtracting([.volcano]))
-        s = Switches(); s[.light] = false
+        s[.light] = false
         XCTAssertEqual(Effects.all.subtracting(s.effects), [.light, .darkness, .moon, .owl, .sleeper, .glow, .fireflies])
         XCTAssertEqual(s.missing(.moon), .light)
-        XCTAssertEqual(Set(Effect.allCases.map(\.title)).count, Effect.allCases.count)
+        s[.light] = true
+        XCTAssertEqual(s.effects, .all, "and brings it back")
+    }
+
+    /// Settings lists exactly what a scenery has.
+    func testNamesMatchWhatEachSceneryHas() {
+        for scene in Scene.allCases {
+            XCTAssertEqual(Effect.toppings.name(in: scene) != nil, BackdropPainter.hasTopping(scene), "\(scene)")
+            XCTAssertEqual(Effect.drift.name(in: scene) != nil, !BackdropPainter.drifts(scene, .botanical).isEmpty, "\(scene)")
+            for (list, world) in [(Effect.byDay, World()), (Effect.byNight, World(light: .night))] {
+                for e in list where e != .toppings {
+                    let with = backdrop(scene, world, .all), without = backdrop(scene, world, Effects.all.subtracting([e]))
+                    with.setMoving(true); without.setMoving(true)
+                    let differs = count(with.front) != count(without.front) || count(with.back) != count(without.back) || (with.ground.contents == nil) != (without.ground.contents == nil)
+                    XCTAssertEqual(e.name(in: scene) != nil, differs, "\(e) in \(scene)")
+                }
+            }
+        }
     }
 
     func testEarlierChoicesCarryOver() throws {
