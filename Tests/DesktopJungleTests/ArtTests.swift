@@ -379,6 +379,22 @@ final class ArtTests: XCTestCase {
         XCTAssertEqual(view.layer?.sublayers?.count, still)
     }
 
+    /// Whatever stands on the ground has to fit in its picture. The bottom is in the ground.
+    func testNothingOnTheGroundIsCutOff() throws {
+        for scene in Scene.allCases { for style in ArtStyle.allCases { for (i, prop) in BackdropPainter.props(scene).enumerated() {
+            let image = try XCTUnwrap(PixelArt.draw(width: prop.width, height: prop.height, origin: 0, style: style, scale: 2) { prop.draw($0, style) })
+            let w = image.width, h = image.height
+            var bytes = [UInt8](repeating: 0, count: w * h * 4)
+            CGContext(data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            func solid(_ x: Int, _ y: Int) -> Bool { bytes[(y * w + x) * 4 + 3] > 128 }
+            // Ferns and pines may touch the side right at the bottom, where the grass is.
+            let sides = 0..<Int(Double(h) * 0.9)
+            XCTAssertFalse((0..<w).contains { solid($0, 0) }, "\(scene) \(style) \(i) top")
+            XCTAssertFalse(sides.contains { solid(0, $0) }, "\(scene) \(style) \(i) left")
+            XCTAssertFalse(sides.contains { solid(w - 1, $0) }, "\(scene) \(style) \(i) right")
+        } } }
+    }
+
     func testThingsGatherSlowlyAndNeverRearrange() throws {
         let levels = [0, 10, 60, 120, 300].map { PerchKeeper.level(after: $0) }
         XCTAssertEqual(levels, levels.sorted()); XCTAssertEqual(levels.first, 0); XCTAssertEqual(levels.last, 1)
