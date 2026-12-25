@@ -190,7 +190,8 @@ enum PlantPainter {
             for q in style == .pixel ? [0.8] : [0.24, 0.42, 0.62, 0.84] {
                 for i in 0..<5 {
                     let m = at(i, q * 0.8), n = at(i + 1, q * 0.8)
-                    p.move(to: at(i, q)); p.addQuadCurve(to: at(i + 1, q), control: pt((m.x + n.x) / 2, (m.y + n.y) / 2))
+                    let middle = CGPoint(x: (m.x + n.x) / 2, y: (m.y + n.y) / 2)
+                    p.move(to: at(i, q)); p.addQuadCurve(to: at(i + 1, q), control: middle)
                 }
             }
         }
