@@ -31,6 +31,18 @@ enum WindowTops {
         }
     }
 
+    /// Where someone running off the end of `p` could land, the nearest first.
+    static func leaps(from p: Perch, right: Bool, to all: [Perch]) -> [(perch: Perch, x: Double)] {
+        let off = right ? p.right - 26 : p.left + 26
+        return all.compactMap { q -> (Perch, Double)? in
+            guard q != p, q.width >= 150, (-170...330).contains(q.y - p.y) else { return nil }
+            let x = right ? max(q.left + 26, off + 50) : min(q.right - 26, off - 50)
+            // Near enough, and with room left to run on.
+            guard abs(x - off) <= 300, right ? x <= q.right - 90 : x >= q.left + 90 else { return nil }
+            return (q, x)
+        }.sorted { abs($0.1 - off) < abs($1.1 - off) }.map { (perch: $0.0, x: $0.1) }
+    }
+
     /// The parts of each top edge that no window in front covers.
     static func perches(_ windows: [OpenWindow]) -> [Perch] {
         var found: [Perch] = []
