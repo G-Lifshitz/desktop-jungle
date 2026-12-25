@@ -550,32 +550,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Everything needed to diagnose misalignment, ready to paste.
     @objc private func copyDebug() {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString("Status: \(status)\n" + debugText(), forType: .string)
+        NSPasteboard.general.setString("Status: \(status)\n" + debugText(names: false), forType: .string)
     }
 
     private func printState() {
         guard printsState else { return }
-        let text = debugText()
+        let text = debugText(names: true)
         guard text != lastPrinted else { return }
         lastPrinted = text
         print("[\(Date())]\n\(text)")
         fflush(stdout)
     }
 
-    private func debugText() -> String {
-        var lines = ["Source: \(activeSource)", "Stacks grouped by: \(stacksGroupedBy ?? "off")",
-                     "Scenery: \(settings.scenery) (\(scene)), world: \(watcher.world), moving: \(windows.map(\.overlayView.isMoving))"]
-        if let lastError { lines.append("Error: \(lastError.localizedDescription)") }
-        for s in NSScreen.screens {
-            lines.append("Screen \(s.localizedName): frame=\(s.frame) scale=\(s.backingScaleFactor)")
-        }
-        lines.append("Icons (global top-left coords):")
-        for p in placements.sorted(by: { $0.name < $1.name }) {
-            let inside = members(of: p).sorted { $0.name < $1.name }.map { "\($0.name)=\($0.daysIgnored)d" }
-            lines.append("  \(p.kind) \(p.name): \(p.frame) [\(inside.joined(separator: ", "))]")
-        }
-        if !unplacedFiles.isEmpty { lines.append("Not placed: \(unplacedFiles.joined(separator: ", "))") }
-        return lines.joined(separator: "\n") + "\n"
+    /// Without `names`, files and displays only get numbers, so it can be posted anywhere.
+    private func debugText(names: Bool) -> String {
+        DebugText.make(DebugText(source: activeSource, stacks: stacksGroupedBy, notes: ["Scenery: \(settings.scenery) (\(scene)), world: \(watcher.world), moving: \(windows.map(\.overlayView.isMoving))"] + (lastError.map { ["Error: \($0.localizedDescription)"] } ?? []),
+                                 screens: NSScreen.screens.map { ($0.localizedName, $0.frame, $0.backingScaleFactor) },
+                                 icons: placements.map { ($0, members(of: $0)) }, unplaced: unplacedFiles), names: names)
     }
 
     @objc private func quit() { NSApp.terminate(nil) }
