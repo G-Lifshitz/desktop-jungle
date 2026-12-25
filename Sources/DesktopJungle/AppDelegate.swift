@@ -25,7 +25,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var enabled = true
     private let settings = Settings()
     private var settingsWindow: SettingsWindow?
-    private var squirrelTimer: Timer?
+    private var squirrelTimer: Timer?, findTimer: Timer?
+    private let journal = Journal(store: .standard)
+    private var journalWindow: JournalWindow?
     private let perches = PerchKeeper()
     private let watcher = WorldWatcher()
     private let groundPlay = GroundPlay()
@@ -61,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
         NSApp.mainMenu = shortcuts()
         rebuildWindows()
-        settings.onChange = { [weak self] in self?.updateWatcher(); self?.scheduleSquirrel(); self?.render() }
+        settings.onChange = { [weak self] in self?.updateWatcher(); self?.scheduleSquirrel(); self?.scheduleFind(); self?.render() }
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(screensChanged),
@@ -97,6 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         watcher.onReturn = { [weak self] in if self?.effects.contains(.party) == true { self?.windows.forEach { $0.overlayView.party() } } }
         updateWatcher()
         scheduleSquirrel()
+        scheduleFind()
     }
 
     private func updateWatcher() { if enabled, started, !effects.isDisjoint(with: .world) { watcher.start() } else { watcher.stop() } }
@@ -137,6 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for w in windows {
             if enabled { w.orderFrontRegardless() }
             w.overlayView.groundMenu = { [weak self] in self?.groundMenu() ?? NSMenu() }
+            w.overlayView.onFind = { [weak self] in self?.journal.add($0) ?? false }
         }
     }
 
@@ -252,7 +256,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         plants = plants.filter { ids.contains($0.key) }
         let dressed = enabled && started ? placements.compactMap(backdropIcon) : nil
         perches.show(enabled && started && !effects.isDisjoint(with: .windows) ? (scene, settings.style, effects) : nil)
-        groundPlay.show(enabled && started && !effects.isDisjoint(with: Effects.ground.union([.residents])) ? windows : [])
+        groundPlay.show(enabled && started && !effects.isDisjoint(with: .pointer) ? windows : [])
         for w in windows {
             w.overlayView.visitors = effects.contains(.peeks)
             w.overlayView.items = enabled ? items : []
@@ -334,6 +338,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         windows.forEach { $0.overlayView.play(.peek, home) }
     }
 
+    // MARK: Rare finds
+
+    /// One every half hour or so, and the very first one sooner. If nobody could
+    /// see it, it tries again a minute later.
+    private func scheduleFind(retry: Bool = false) {
+        // Changing a setting doesn't start the wait again.
+        if !retry, findTimer != nil, enabled, effects.contains(.finds) { return }
+        findTimer?.invalidate(); findTimer = nil
+        guard enabled, started, effects.contains(.finds) else { return }
+        let fixed = UserDefaults.standard.double(forKey: "findSeconds")   // for testing
+        let wait = fixed > 0 ? fixed : retry ? 60 : journal.found.isEmpty ? .random(in: 180...480) : .random(in: 1200...2700)
+        let timer = Timer(timeInterval: wait, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            self.findTimer = nil
+            self.scheduleFind(retry: !self.showFind(counts: true))
+        }
+        timer.tolerance = fixed > 0 ? 0 : 20
+        RunLoop.main.add(timer, forMode: .common)
+        findTimer = timer
+    }
+
+    private func showFind(counts: Bool) -> Bool {
+        let find = journal.next(in: scene)
+        return windows.shuffled().contains { $0.overlayView.offer(find, counts: counts, stay: counts ? 90 : 20) }
+    }
+
+    @objc private func previewFind() { _ = showFind(counts: false) }
+
+    @objc private func showJournal() {
+        let window = journalWindow ?? JournalWindow(journal: journal, settings: settings)
+        journalWindow = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
     private var status: String {
         if let lastError {
             let hint = stacksGroupedBy != nil && !AXIsProcessTrusted() ? " (needed while Stacks are on)" : ""
@@ -365,6 +404,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(choices("Style", ArtStyle.allCases.map { ($0.title, $0.rawValue, $0 == settings.style) }, #selector(pickStyle(_:))))
         menu.addItem(submenu("Preview", previews()))
         menu.addItem(.separator())
+        menu.addItem(item("Journal…", #selector(showJournal)))
         menu.addItem(item("Settings…", #selector(showSettings), key: ","))
         menu.addItem(submenu("Help", [item("Welcome Guide", #selector(showWelcome)), .separator(), item("Refresh Desktop", #selector(refreshNow), key: "r"), item("Copy Debug Info", #selector(copyDebug))]))
         menu.addItem(.separator())
@@ -385,6 +425,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return [
             add(scene.visitor, #selector(callSquirrel), canVisit),
             add("Flowers", #selector(previewBloom), effects.contains(.bloom)),
+            add("Rare Find", #selector(previewFind), effects.contains(.finds)),
             add("Party", #selector(pretendReturn), effects.contains(.party)),
             .separator(),
             add("All Files Old", #selector(toggleDemo), effects.contains(.growth), state: scanner.demoAges),
@@ -468,6 +509,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         updateWatcher()
         scheduleSquirrel()
+        scheduleFind()
         render()
     }
 
