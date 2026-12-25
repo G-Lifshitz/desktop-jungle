@@ -522,63 +522,6 @@ final class ArtTests: XCTestCase {
         try NSBitmapImageRep(cgImage: ctx.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
     }
 
-    /// Set KUDZU_ICON to a path to draw the app icon (see scripts/make-icon.sh).
-    func testAppIcon() throws {
-        guard let path = ProcessInfo.processInfo.environment["KUDZU_ICON"] else { throw XCTSkip("no KUDZU_ICON") }
-        let small = try XCTUnwrap(Brush(size: 64, scale: 2)); BackdropPainter.folder(small)
-        let plant = Plant(seed: 44, shape: try XCTUnwrap(IconShape(try XCTUnwrap(small.image))))
-
-        // Apple's grid: an 824 tile centred on 1024.
-        let icon = try XCTUnwrap(Brush(size: 1024, scale: 1)), zoom = 7.6
-        let tile = CGPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824), cornerWidth: 185, cornerHeight: 185, transform: nil)
-        icon.shadow(true, blur: 24, drop: 10, alpha: 0.35); icon.fill(tile, .hex(0x1F6B4A)); icon.shadow(false)
-        icon.fill(tile, [(0, .hex(0xBFEBC4)), (1, .hex(0x2F9C6B))], from: pt(0, 100), to: pt(0, 924))
-        let x = 512 - 32 * zoom, y = 330.0
-        icon.isolated { icon.ctx.translateBy(x: x, y: y); icon.ctx.scaleBy(x: zoom, y: zoom); BackdropPainter.folder(icon) }
-        let art = try XCTUnwrap(PlantPainter.image(plant, days: 150, style: .paper, scale: zoom, moment: .peek(t: 0.3)))
-        icon.draw(art, x: x - PlantPainter.padding * zoom, y: y - PlantPainter.padding * zoom, size: PlantPainter.box * zoom)
-        try NSBitmapImageRep(cgImage: XCTUnwrap(icon.image)).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
-    }
-
-    /// Set KUDZU_SOCIAL to a path to draw the picture shown when the repo is
-    /// shared (see scripts/make-icon.sh). GitHub wants 1280 x 640.
-    func testSocialPreview() throws {
-        guard let path = ProcessInfo.processInfo.environment["KUDZU_SOCIAL"] else { throw XCTSkip("no KUDZU_SOCIAL") }
-        let small = try XCTUnwrap(Brush(size: 64, scale: 2)); BackdropPainter.folder(small)
-        let shape = try XCTUnwrap(IconShape(try XCTUnwrap(small.image)))
-        let b = try XCTUnwrap(Brush(size: 1280, scale: 1))
-        b.fill(CGPath(rect: CGRect(x: 0, y: 0, width: 1280, height: 640), transform: nil),
-               [(0, .hex(0x2B8A60)), (1, .hex(0x123F30))], from: pt(0, 0), to: pt(0, 640))
-
-        func file(_ days: Int, _ x: Double, _ y: Double, _ zoom: Double, seed: UInt32, _ moment: PlantPainter.Moment = .still) throws {
-            b.isolated {
-                b.ctx.translateBy(x: x, y: y); b.ctx.scaleBy(x: zoom, y: zoom)
-                BackdropPainter.folder(b)
-            }
-            let art = try XCTUnwrap(PlantPainter.image(Plant(seed: seed, shape: shape), days: days, style: .botanical, scale: zoom, moment: moment))
-            b.draw(art, x: x - PlantPainter.padding * zoom, y: y - PlantPainter.padding * zoom, size: PlantPainter.box * zoom)
-        }
-        try file(150, 780, 172, 5.5, seed: 44, .peek(t: 0.3))
-
-        func text(_ s: String, _ size: Double, _ weight: NSFont.Weight, _ color: CGColor, x: Double, baseline: Double) {
-            let base = NSFont.systemFont(ofSize: size, weight: weight)
-            let font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? base
-            let line = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [
-                .font: font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): color]))
-            b.isolated {
-                b.ctx.translateBy(x: x, y: baseline); b.ctx.scaleBy(x: 1, y: -1)
-                b.ctx.textPosition = .zero
-                CTLineDraw(line, b.ctx)
-            }
-        }
-        text("Desktop", 124, .heavy, .hex(0xFFFFFF), x: 80, baseline: 262)
-        text("Jungle", 124, .heavy, .hex(0xFFFFFF), x: 80, baseline: 384)
-        text("The files you ignore get overgrown.", 34, .medium, .hex(0xD5F2DC), x: 84, baseline: 456)
-
-        let picture = try XCTUnwrap(b.image?.cropping(to: CGRect(x: 0, y: 0, width: 1280, height: 640)))
-        try NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
-    }
-
     /// Set KUDZU_DESKTOP to a path to see this Mac's own desktop files, laid out
     /// in a grid, drawn through the real overlay.
     func testDesktopPicture() throws {
