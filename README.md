@@ -106,8 +106,8 @@ You need macOS 13 or later, on Apple silicon or Intel.
 
 Look for 🌿 in the menu bar.
 
-> Version 0.1.0 is from before the new name, so it's called Desktop Jungle, and it only has
-> the jungle. For everything described here, build it yourself for now.
+> Coming from version 0.1.0? That was called Desktop Jungle. Kudzu keeps your settings and offers
+> to move the old app to the Trash.
 
 <details>
 <summary><b>Or build it yourself</b></summary>
