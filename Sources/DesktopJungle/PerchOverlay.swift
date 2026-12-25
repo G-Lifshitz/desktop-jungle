@@ -137,17 +137,7 @@ final class PerchView: NSView {
     func run(on p: Perch, scene: Scene, style: ArtStyle) {
         guard runner == nil, strips[p] != nil else { return }
         let o = local(p), zoom = 0.85, w = PerchPainter.runnerSize.width * zoom, h = PerchPainter.runnerSize.height * zoom
-        // (points a second, height of a hop, length of a hop)
-        let (speed, hop, stride): (Double, Double, Double) = {
-            switch scene {
-            case .forest, .autumn: return (210, 9, 52)
-            case .jungle: return (190, 13, 62)
-            case .spring: return (170, 15, 58)
-            case .desert: return (150, 4, 26)
-            case .ocean, .summer: return (95, 1.5, 12)
-            case .snow: return (75, 1.5, 17)
-            }
-        }()
+        let (speed, hop, stride, much) = PerchPainter.gait(scene)
         let right = Bool.random(), inset = 26.0, length = p.width - inset * 2, stop = length * .random(in: 0.35...0.65)
         let climb = 0.3, pause = 1.9, legs = length / speed, total = climb * 2 + legs + pause
         /// How far along and how high above the edge at a moment.
@@ -176,7 +166,7 @@ final class PerchView: NSView {
         }
         pose.calculationMode = .discrete
         // A waddle, or a lean into each hop.
-        let sway = CAKeyframeAnimation(keyPath: "transform.rotation.z"), much = scene == .snow ? 0.13 : scene == .ocean || scene == .summer ? 0.05 : 0.09
+        let sway = CAKeyframeAnimation(keyPath: "transform.rotation.z")
         sway.values = steps.map { x, _, moving in moving ? much * sin(x / stride * .pi * (scene == .snow ? 1 : 2)) : 0 }
         let all = CAAnimationGroup()
         all.animations = [move, pose, sway]; all.duration = total

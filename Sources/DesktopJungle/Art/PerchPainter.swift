@@ -96,6 +96,18 @@ enum PerchPainter {
     /// `run` and `step` are the two halves of a stride, `eat` and `chew` of a bite.
     enum Pose: CaseIterable { case run, step, stop, blink, up, eat, chew }
 
+    /// How it gets about: points a second, the height and length of a hop, and how far it leans.
+    static func gait(_ scene: Scene) -> (speed: Double, hop: Double, stride: Double, sway: Double) {
+        switch scene {
+        case .forest, .autumn: return (210, 9, 52, 0.09)
+        case .jungle: return (190, 13, 62, 0.09)
+        case .spring: return (170, 15, 58, 0.09)
+        case .desert: return (150, 4, 26, 0.09)
+        case .ocean, .summer: return (95, 1.5, 12, 0.05)
+        case .snow: return (75, 1.5, 17, 0.13)
+        }
+    }
+
     /// Which half of the stride it's in after going this many strides.
     static func pose(_ scene: Scene, strides q: Double) -> Pose {
         let part = q - q.rounded(.down)
