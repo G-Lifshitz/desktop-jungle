@@ -14,7 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         onChange: { [weak self] in self?.refresh() },
         onDoubleClick: { [weak self] in self?.doubleClicked(at: $0) })
     private let stackGrouping = StackGrouping.fromSystem()
-    private let locateQueue = DispatchQueue(label: "desktopjungle.locate")
+    private let locateQueue = DispatchQueue(label: "kudzu.locate")
     private var locating = false
     private var refreshAgain = false
 
@@ -396,7 +396,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(NSMenuItem(title: "⚠️ \(lastError.localizedDescription)", action: nil, keyEquivalent: ""))
             menu.addItem(.separator())
         }
-        menu.addItem(item("Show Desktop Jungle", #selector(toggleEnabled), state: enabled))
+        menu.addItem(item("Show Kudzu", #selector(toggleEnabled), state: enabled))
         menu.addItem(.separator())
         let scenery = choices("Scenery", (Scenery.places + Scenery.seasons).map { ($0.title, $0.rawValue, $0 == settings.scenery) }, #selector(pickScenery(_:)))
         scenery.submenu?.insertItem(.separator(), at: Scenery.places.count)
@@ -408,7 +408,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Settings…", #selector(showSettings), key: ","))
         menu.addItem(submenu("Help", [item("Welcome Guide", #selector(showWelcome)), .separator(), item("Refresh Desktop", #selector(refreshNow), key: "r"), item("Copy Debug Info", #selector(copyDebug))]))
         menu.addItem(.separator())
-        menu.addItem(item("Quit Desktop Jungle", #selector(quit), key: "q"))
+        menu.addItem(item("Quit Kudzu", #selector(quit), key: "q"))
     }
 
     /// To see things without waiting for them. Greyed out if they can't happen now.
@@ -440,7 +440,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Never seen, but without it ⌘W and ⌘Q do nothing in the app's windows.
     private func shortcuts() -> NSMenu {
         let menu = NSMenu()
-        menu.items = [submenu("", [item("Quit Desktop Jungle", #selector(quit), key: "q")]),
+        menu.items = [submenu("", [item("Quit Kudzu", #selector(quit), key: "q")]),
                       submenu("Window", [NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")])]
         return menu
     }
