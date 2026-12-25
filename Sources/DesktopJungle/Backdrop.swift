@@ -23,7 +23,7 @@ final class Backdrop {
     private var toppingLayers: [String: CALayer] = [:]
     private var icons: [String: BackdropIcon] = [:]
     private var depth: Double?, placed = false
-    private var moving: CALayer?
+    private(set) var moving: CALayer?
     var isMoving: Bool { moving != nil }
 
     // For playing with the ground, see BackdropTouch.swift.
@@ -38,6 +38,7 @@ final class Backdrop {
     let stars = CAShapeLayer(), moon = CALayer(), owl = CALayer(), volcano = CALayer()
     var extras: [(x: Double, down: Double, layer: CALayer)] = [], webs: [CALayer] = [], snores: [CALayer] = []
     var sleeper: CALayer?
+    private(set) var residents: Residents?
     lazy var crumbs = BackdropPainter.crumbs(scene, style)
 
     /// `floor` is how high the Dock reaches, from the bottom of the screen.
@@ -54,6 +55,7 @@ final class Backdrop {
         }
         back.addSublayer(ground); back.addSublayer(planted); front.addSublayer(toppings)
         dressForWorld()
+        if effects.contains(.residents) { residents = Residents(self) }
     }
 
     /// `place` turns a global frame into one on this display.
@@ -87,6 +89,7 @@ final class Backdrop {
         placeProps(avoiding: iconFrames)
         showSprouts()
         placeWorld()
+        residents?.place()
         // Smoke, snores and whatever rolls by belong to things that aren't there any more.
         if isMoving, was != standing { setMoving(false); setMoving(true) }
     }
@@ -119,6 +122,7 @@ final class Backdrop {
     // MARK: Moving
 
     func setMoving(_ on: Bool) {
+        residents?.setMoving(on && !world.hot)
         guard on != (moving != nil) else { return }
         guard on else { moving?.removeFromSuperlayer(); moving = nil; rollerLayer = nil; snores = []; owl.sublayers?.forEach { $0.removeFromSuperlayer() }; return }
         let all = CALayer()

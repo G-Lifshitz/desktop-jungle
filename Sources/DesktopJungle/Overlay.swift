@@ -127,6 +127,7 @@ final class OverlayView: NSView {
             guard let icons else { return }
             let shown = backdrop ?? Backdrop(scene, style, size: bounds.size, floor: floor, pixelsPerPoint: pixelsPerPoint, garden: garden, world: world, effects: effects)
             shown.show(icons, place: local)
+            if backdrop == nil, let was, was.scene == scene { shown.residents?.take(over: was.residents) }
             if backdrop == nil { layer?.addSublayer(shown.back); layer?.addSublayer(shown.front); backdrop = shown }
         }
         updateMotion()
@@ -195,6 +196,11 @@ final class OverlayView: NSView {
 
     func canBrush(at screenPoint: CGPoint) -> Bool {
         screenFrame.contains(screenPoint) && backdrop?.canBrush(at: pt(screenPoint.x - screenFrame.minX, screenPoint.y - screenFrame.minY)) ?? false
+    }
+
+    /// The pointer is somewhere on the screen, maybe near an animal.
+    func noticed(at screenPoint: CGPoint) {
+        if isMoving, screenFrame.contains(screenPoint) { backdrop?.residents?.notice(pt(screenPoint.x - screenFrame.minX, screenPoint.y - screenFrame.minY)) }
     }
 
     /// The pointer went by while its clicks belong to Finder.

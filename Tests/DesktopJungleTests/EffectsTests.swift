@@ -39,7 +39,7 @@ final class EffectsTests: XCTestCase {
     func testEachSwitchTakesSomethingAway() throws {
         let night = World(light: .night)
         let still: [(Effect, Scene, World)] = [
-            (.hills, .forest, World()), (.props, .forest, World()), (.toppings, .snow, World()), (.volcano, .jungle, World()), (.plant, .forest, World()),
+            (.hills, .forest, World()), (.props, .forest, World()), (.residents, .forest, World()), (.toppings, .snow, World()), (.volcano, .jungle, World()), (.plant, .forest, World()),
             (.light, .forest, night), (.darkness, .forest, night), (.moon, .forest, night), (.owl, .forest, night), (.sleeper, .forest, night), (.glow, .forest, night),
             (.battery, .forest, World(thirsty: true)), (.heat, .snow, World(hot: true)), (.disk, .forest, World(crowded: true)), (.webs, .forest, World(webs: 3))]
         for (e, scene, world) in still {
@@ -54,7 +54,7 @@ final class EffectsTests: XCTestCase {
     }
 
     func testClicksGoToFinderWhenTheyWouldDoNothing() {
-        let p = pt(700, 45), all = backdrop(.forest, World(), .all), noPlanting = backdrop(.forest, World(), Effects.all.subtracting([.plant])), looking = backdrop(.forest, World(), Effects.all.subtracting([.plant, .shake]))
+        let p = pt(560, 45), all = backdrop(.forest, World(), .all), noPlanting = backdrop(.forest, World(), Effects.all.subtracting([.plant])), looking = backdrop(.forest, World(), Effects.all.subtracting([.plant, .shake]))
         XCTAssertEqual(all.target(at: p), .ground)
         XCTAssertNil(noPlanting.target(at: p))
         for x in stride(from: 0.0, to: 1200, by: 20) { for y in stride(from: 0.0, to: 400, by: 20) { XCTAssertNil(looking.target(at: pt(x, y))) } }

@@ -36,10 +36,7 @@ extension Backdrop {
                 let glow = WorldPainter.glowingMushrooms(style: style, scale: pixelsPerPoint)
                 for x in [0.17, 0.31, 0.47, 0.63, 0.83] { addExtra(glow, x: x, down: 7 + 14 * (x * 7).truncatingRemainder(dividingBy: 1), CGSize(width: 64, height: 48)) }
             }
-            if effects.contains(.sleeper) {
-                addExtra(lit(WorldPainter.animal(scene, asleep: true, style: style, scale: pixelsPerPoint)), x: 0.52, down: 9, PerchPainter.runnerSize)
-                sleeper = extras.last?.layer
-            }
+            if effects.contains(.sleeper) { addSleeper(0.52) }
         }
         if world.crowded {
             var r = SeededRandom(4242)
@@ -58,6 +55,18 @@ extension Backdrop {
                 front.addSublayer(l); webs.append(l)
             }
         }
+    }
+
+    private func addSleeper(_ x: Double) {
+        addExtra(lit(WorldPainter.animal(scene, asleep: true, style: style, scale: pixelsPerPoint)), x: x, down: 9, PerchPainter.runnerSize)
+        sleeper = extras.last?.layer
+    }
+
+    /// Whoever was woken has had enough.
+    func fallAsleep(at x: Double) {
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        addSleeper(x / size.width); placeWorld(); moving.map(snore)
+        CATransaction.commit()
     }
 
     private func volcanoPicture() -> CGImage? {
@@ -157,14 +166,17 @@ extension Backdrop {
             shut.contents = WorldPainter.owl(asleep: true, style: style, scale: pixelsPerPoint); shut.frame = owl.bounds; shut.opacity = 0
             blink(shut); owl.sublayers?.forEach { $0.removeFromSuperlayer() }; owl.addSublayer(shut)
         }
-        if let sleeper, !sleeper.isHidden {
-            let z = WorldPainter.zed(style: style, scale: pixelsPerPoint)
-            for i in 0..<3 {
-                let l = CALayer(), x = sleeper.frame.midX - 12, y = sleeper.frame.minY + 32
-                l.contents = z; l.bounds = CGRect(x: 0, y: 0, width: 14, height: 14); l.opacity = 0
-                loop(l, seconds: 4.5, at: Double(i) / 3, path: (0...10).map { let q = Double($0) / 10; return pt(x - 16 * q + sin(q * 8) * 4, y + 46 * q) }, opacity: [0, 1, 0.8, 0])
-                all.addSublayer(l); snores.append(l)
-            }
+        snore(in: all)
+    }
+
+    private func snore(in all: CALayer) {
+        guard let sleeper, !sleeper.isHidden else { return }
+        let z = WorldPainter.zed(style: style, scale: pixelsPerPoint)
+        for i in 0..<3 {
+            let l = CALayer(), x = sleeper.frame.midX - 12, y = sleeper.frame.minY + 32
+            l.contents = z; l.bounds = CGRect(x: 0, y: 0, width: 14, height: 14); l.opacity = 0
+            loop(l, seconds: 4.5, at: Double(i) / 3, path: (0...10).map { let q = Double($0) / 10; return pt(x - 16 * q + sin(q * 8) * 4, y + 46 * q) }, opacity: [0, 1, 0.8, 0])
+            all.addSublayer(l); snores.append(l)
         }
     }
 
@@ -186,12 +198,13 @@ extension Backdrop {
 
     // MARK: Moments
 
-    /// Clicked while asleep: up with a start, and off behind the hill.
+    /// Clicked while asleep: up with a start, for a while or off behind the hill.
     func wake() {
         guard let l = sleeper else { return }
         sleeper = nil
         snores.forEach { $0.removeFromSuperlayer() }; snores = []
         extras.removeAll { $0.layer === l }
+        if let residents, residents.isMoving { l.removeFromSuperlayer(); return residents.woke(at: l.position.x) }
         CATransaction.begin(); CATransaction.setDisableActions(true)
         l.contents = lit(PerchPainter.runner(scene, .stop, style: style, scale: pixelsPerPoint))
         CATransaction.commit()

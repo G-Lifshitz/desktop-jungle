@@ -4,7 +4,7 @@ import Foundation
 /// saved, so they stay as they are.
 enum Effect: String, CaseIterable {
     case growth, bloom, peeks
-    case hills, props, toppings, volcano, drift, fireflies, butterflies, fish, roller
+    case hills, props, toppings, volcano, drift, fireflies, butterflies, fish, roller, residents
     case plant, shake, brush
     case settle, land, run
     case light, darkness, moon, owl, sleeper, glow, battery, heat, disk, party, webs
@@ -13,7 +13,7 @@ enum Effect: String, CaseIterable {
     var needs: [Effect] {
         switch self {
         case .bloom, .peeks: return [.growth]
-        case .props, .volcano, .roller, .plant, .shake, .brush, .disk, .party: return [.hills]
+        case .props, .volcano, .roller, .residents, .plant, .shake, .brush, .disk, .party: return [.hills]
         case .fireflies, .darkness, .moon: return [.light]
         case .owl: return [.light, .props]
         case .sleeper, .glow: return [.light, .hills]
@@ -22,7 +22,7 @@ enum Effect: String, CaseIterable {
     }
 
     // The scenery's own parts, in the order Settings lists them.
-    static let byDay: [Effect] = [.hills, .props, .volcano, .drift, .toppings, .butterflies, .fish, .roller]
+    static let byDay: [Effect] = [.hills, .props, .residents, .volcano, .drift, .toppings, .butterflies, .fish, .roller]
     static let byNight: [Effect] = [.fireflies, .glow, .owl, .sleeper]
 
     /// What this part is called in a scenery. nil if that scenery hasn't got it.
@@ -46,6 +46,7 @@ enum Effect: String, CaseIterable {
         case .butterflies: return [.jungle, .forest, .spring, .summer].contains(scene) ? "Butterflies" : nil
         case .fish: return scene == .ocean ? "Fish" : nil
         case .roller: return [.desert: "Tumbleweed", .summer: "Beach ball"][scene]
+        case .residents: return scene.visitor + "s"
         case .fireflies: return [.jungle, .forest, .spring, .summer, .autumn].contains(scene) ? "Fireflies" : nil
         case .glow: return scene == .ocean ? "Jellyfish" : [.jungle, .forest, .spring, .autumn].contains(scene) ? "Glowing mushrooms" : nil
         case .owl: return scene == .ocean ? nil : "Owl"

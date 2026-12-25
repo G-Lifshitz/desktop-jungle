@@ -252,7 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         plants = plants.filter { ids.contains($0.key) }
         let dressed = enabled && started ? placements.compactMap(backdropIcon) : nil
         perches.show(enabled && started && !effects.isDisjoint(with: .windows) ? (scene, settings.style, effects) : nil)
-        groundPlay.show(enabled && started && !effects.isDisjoint(with: .ground) ? windows : [])
+        groundPlay.show(enabled && started && !effects.isDisjoint(with: Effects.ground.union([.residents])) ? windows : [])
         for w in windows {
             w.overlayView.visitors = effects.contains(.peeks)
             w.overlayView.items = enabled ? items : []

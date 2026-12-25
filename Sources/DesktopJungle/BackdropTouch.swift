@@ -3,7 +3,7 @@ import AppKit
 /// Playing with the ground: brushing past things, shaking them, planting and picking.
 /// Points are in the display's own coordinates, from the bottom left.
 extension Backdrop {
-    enum Target: Equatable { case sprout(Int), prop(Int), sleeper, roller, ground }
+    enum Target: Equatable { case sprout(Int), prop(Int), resident(Int), sleeper, roller, ground }
 
     var calm: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
@@ -12,7 +12,7 @@ extension Backdrop {
         guard let t = under(p) else { return nil }
         switch t {
         case .sprout, .ground: return effects.contains(.plant) ? t : nil
-        case .prop, .sleeper, .roller: return effects.contains(.shake) ? t : nil
+        case .prop, .resident, .sleeper, .roller: return effects.contains(.shake) ? t : nil
         }
     }
 
@@ -22,6 +22,7 @@ extension Backdrop {
     private func under(_ p: CGPoint) -> Target? {
         guard effects.contains(.hills), !iconFrames.contains(where: { covers($0, p) }) else { return nil }
         if let sleeper, !sleeper.isHidden, sleeper.touches(p) { return .sleeper }
+        if let i = residents?.one(at: p) { return .resident(i) }
         if let i = sprouts.lastIndex(where: { !$0.1.isHidden && $0.1.touches(p) }) { return .sprout(i) }
         if let l = rollerLayer?.presentation(), hypot(l.position.x - p.x, l.position.y - p.y) < 24 { return .roller }
         if p.y <= surface(p.x) + 2 { return .ground }
@@ -66,6 +67,7 @@ extension Backdrop {
             sway(l, 0.13)
             shower(from: l.frame)
             if visitors, .random(in: 0..<3) == 0 { popUp(beside: l.frame) }
+        case .resident(let i): residents?.poke(i, from: p)
         case .sleeper: wake()
         case .roller: kick()
         case nil: break

@@ -25,6 +25,7 @@ final class GroundPlay {
         guard NSEvent.pressedMouseButtons == 0 else { return }
         let p = NSEvent.mouseLocation
         for w in windows {
+            w.overlayView.noticed(at: p)
             let through = !w.overlayView.isPlayable(at: p)
             if w.ignoresMouseEvents != through { w.ignoresMouseEvents = through }
             if through, w.overlayView.canBrush(at: p), IconHitTest.reachesDesktop(p) { w.overlayView.passed(at: p) }

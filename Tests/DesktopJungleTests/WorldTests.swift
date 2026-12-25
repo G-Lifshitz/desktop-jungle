@@ -91,7 +91,7 @@ final class WorldTests: XCTestCase {
             let l = try XCTUnwrap(b.sleeper)
             let hit = stride(from: l.frame.minY, to: l.frame.maxY, by: 4).first { b.target(at: pt(l.frame.midX, $0)) == .sleeper }
             b.press(at: pt(l.frame.midX, try XCTUnwrap(hit, "\(b.scene)")))
-            XCTAssertNil(b.sleeper); b.party(); b.perk(from: World(thirsty: true))
+            XCTAssertNil(b.sleeper); b.party(); b.perk(from: World(thirsty: true))   // not moving, so it runs off
         }
         RunLoop.main.run(until: Date().addingTimeInterval(6.6))
         for (b, was) in zip(all, before) {
