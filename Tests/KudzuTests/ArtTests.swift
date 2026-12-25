@@ -322,6 +322,8 @@ final class ArtTests: XCTestCase {
     func testNothingCoversTheMenuBar() throws {
         let screen = SecondScreen(), window = PerchWindow(screen: screen), view = window.perchView, top = try XCTUnwrap(NSScreen.screens.first).frame.height
         XCTAssertEqual(window.frame, screen.visibleFrame)
+        XCTAssertLessThan(window.level.rawValue, NSWindow.Level.mainMenu.rawValue)
+        XCTAssertGreaterThan(window.level.rawValue, NSWindow.Level.normal.rawValue)
         func layers(_ below: Double) -> Int {
             view.clear()
             // Finder's coordinates count down from the top of the main display.

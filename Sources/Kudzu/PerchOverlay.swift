@@ -10,7 +10,7 @@ final class PerchWindow: NSWindow {
         super.init(contentRect: perchView.area, styleMask: .borderless, backing: .buffered, defer: false)
         isOpaque = false; backgroundColor = .clear; hasShadow = false
         ignoresMouseEvents = true; isReleasedWhenClosed = false
-        level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue - 1) // a menu bar that hides itself slides over it
         collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle, .fullScreenNone]
         setFrame(perchView.area, display: false)
         contentView = perchView
