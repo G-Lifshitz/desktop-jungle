@@ -231,3 +231,6 @@ swift scripts/clip-files.swift stop
 ## License
 
 [MIT](LICENSE)
+
+The app's icon was made with an AI image generator and finished by hand in code. Everything
+the app draws on your desktop is drawn by its own code.
