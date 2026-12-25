@@ -254,7 +254,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         let ids = Set(placements.map(\.id))
         plants = plants.filter { ids.contains($0.key) }
-        let dressed = enabled && started ? placements.compactMap(backdropIcon) : nil
+        let dressed = enabled && started ? placements.map(backdropIcon) : nil
         perches.show(enabled && started && !effects.isDisjoint(with: .windows) ? (scene, settings.style, effects) : nil)
         groundPlay.show(enabled && started && !effects.isDisjoint(with: .pointer) ? windows : [])
         for w in windows {
@@ -276,9 +276,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var scene: Scene { settings.scenery.scene() }
 
     /// The scenery is for everything, however recently it was used.
-    private func backdropIcon(_ p: IconPlacement) -> BackdropIcon? {
-        guard let file = members(of: p).first, let shape = shape(of: p, file) else { return nil }
-        return BackdropIcon(id: p.id, frame: p.frame, shape: shape)
+    private func backdropIcon(_ p: IconPlacement) -> BackdropIcon {
+        // Two disks can have the same name.
+        BackdropIcon(id: p.kind == .other ? "\(p.id) \(p.frame)" : p.id, frame: p.frame, shape: members(of: p).first.flatMap { shape(of: p, $0) })
     }
 
     /// nil until the icon's outline has loaded.

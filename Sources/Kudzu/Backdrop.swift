@@ -1,10 +1,10 @@
 import AppKit
 
-/// An icon that things can land on. Frame is global, top-left origin.
+/// An icon to stay clear of, and to land on if its outline is known. Frame is global, top-left origin.
 struct BackdropIcon: Equatable {
     let id: String
     let frame: CGRect
-    let shape: IconShape
+    let shape: IconShape?
     static func == (a: BackdropIcon, b: BackdropIcon) -> Bool { a.id == b.id && a.frame == b.frame && a.shape === b.shape }
 }
 
@@ -68,11 +68,11 @@ final class Backdrop {
         for (id, l) in toppingLayers where frames[id] == nil { l.removeFromSuperlayer(); toppingLayers[id] = nil }
         if effects.contains(.toppings), BackdropPainter.hasTopping(scene) {
             for (id, frame) in frames {
-                guard let icon = icons[id] else { continue }
+                guard let icon = icons[id], let shape = icon.shape else { continue }
                 let zoom = frame.width / 64, pad = SnowPainter.padding * zoom, known = toppingLayers[id], layer = known ?? CALayer()
                 layer.frame = frame.insetBy(dx: -pad, dy: -pad)
                 if known == nil || before[id]?.shape !== icon.shape || before[id]?.frame.width != icon.frame.width {
-                    layer.contents = BackdropPainter.topping(scene, icon.shape, seed: stableHash(id), style: style, scale: zoom * pixelsPerPoint)
+                    layer.contents = BackdropPainter.topping(scene, shape, seed: stableHash(id), style: style, scale: zoom * pixelsPerPoint)
                 }
                 if known == nil { toppings.addSublayer(layer); toppingLayers[id] = layer }
             }

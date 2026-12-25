@@ -3,6 +3,15 @@ import XCTest
 @testable import Kudzu
 
 final class EffectsTests: XCTestCase {
+    /// A disk, or a stack whose files can't be told apart.
+    func testIconsItKnowsNothingAboutBelongToFinder() {
+        let disk = CGRect(x: 500, y: 60, width: 64, height: 64), b = Backdrop(.snow, .botanical, size: CGSize(width: 1200, height: 700), floor: 40, pixelsPerPoint: 1)
+        b.show([BackdropIcon(id: "disk", frame: disk, shape: nil)]) { $0 }
+        XCTAssertNil(b.target(at: CGPoint(x: 532, y: 62))); XCTAssertNil(b.target(at: CGPoint(x: 532, y: 42)), "its name")
+        XCTAssertNotNil(b.target(at: CGPoint(x: 700, y: 42)))
+        XCTAssertFalse(b.spans().contains { $0.contains(532) }, "nobody walks over it")
+    }
+
     private let icon = BackdropIcon(id: "a", frame: CGRect(x: 900, y: 500, width: 64, height: 64), shape: .stack)
 
     private func backdrop(_ scene: Scene, _ world: World, _ effects: Effects) -> Backdrop {
