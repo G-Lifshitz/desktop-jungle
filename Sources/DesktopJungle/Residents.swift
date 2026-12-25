@@ -57,14 +57,7 @@ final class Residents {
     /// The icons, or the ground, changed.
     func place() {
         guard let home else { return }
-        spans = []
-        let taken = home.iconFrames.map { $0.insetBy(dx: -8, dy: -38) }
-        var from: Double?
-        for x in stride(from: 34.0, through: home.size.width - 34, by: 8) {
-            let y = home.surface(x), free = !taken.contains { $0.intersects(CGRect(x: x - 28, y: y - 16, width: 56, height: 66)) }
-            if free { if from == nil { from = x } }
-            if let start = from, !free || x + 8 > home.size.width - 34 { if x - start >= 24 { spans.append(start...(free ? x : x - 8)) }; from = nil }
-        }
+        spans = home.spans()
         for one in list {
             halt(one)
             let near = spans.map { min($0.upperBound, max($0.lowerBound, one.x)) }.min { abs($0 - one.x) < abs($1 - one.x) }
