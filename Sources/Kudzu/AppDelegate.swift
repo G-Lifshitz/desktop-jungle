@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: Lifecycle
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        OldCopies.quitOthers()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.title = "🌿"
         statusItem.button?.setAccessibilityLabel("Kudzu")
@@ -82,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         scanner.demoAges = UserDefaults.standard.bool(forKey: "pretendOld")
         if AXIsProcessTrusted() || UserDefaults.standard.bool(forKey: Self.setupKey) { start() }
         if !UserDefaults.standard.bool(forKey: Self.setupKey) { showWelcome() }
+        DispatchQueue.main.async { OldCopies.offerToRemove() }
     }
 
     /// Opening the app again is how people look for a menu bar app they've lost.
