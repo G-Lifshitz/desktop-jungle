@@ -182,7 +182,7 @@ extension Backdrop {
         let w = PerchPainter.runnerSize.width, h = PerchPainter.runnerSize.height, left = box.midX > size.width / 2
         let x = clamp(left ? box.minX - 10 : box.maxX + 10, 40, size.width - 40), y = surface(x)
         let l = CALayer()
-        l.contents = PerchPainter.runner(scene, .stop, style: style, scale: pixelsPerPoint)
+        l.contents = lit(PerchPainter.runner(scene, .stop, style: style, scale: pixelsPerPoint))
         l.bounds = CGRect(x: 0, y: 0, width: w, height: h); l.position = pt(x, y - h)
         if !left { l.transform = CATransform3DMakeScale(-1, 1, 1) }
         let move = CAKeyframeAnimation(keyPath: "position.y"), low = y - h / 2 - 4, high = y + h / 2 - 9
