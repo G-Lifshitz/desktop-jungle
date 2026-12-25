@@ -23,14 +23,13 @@ if grep -aqF "$HOME" "$APP/Contents/MacOS/Kudzu"; then
 fi
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/"
-# Ad-hoc signature with an explicit designated requirement. macOS ties
-# permissions (Accessibility, Automation) to the designated requirement; a
-# plain ad-hoc signature uses the build's hash, so every rebuild would lose
-# its permissions. Pinning it to the bundle id keeps them across rebuilds.
-# (Fine for local development; release builds need a Developer ID.)
-codesign --force --sign - \
-  --requirements '=designated => identifier "app.desktopjungle.DesktopJungle"' \
-  "$APP"
+# macOS ties permissions (Accessibility) to a signature. A plain one changes with
+# every build, so each update has to be allowed again. With KEEP_PERMISSIONS=1 it
+# goes by the bundle id alone, which survives rebuilds but which any other app could
+# claim too. That's for your own builds; never share one.
+SIGN=(--force --sign -)
+if [ "${KEEP_PERMISSIONS:-}" = 1 ]; then SIGN+=(--requirements '=designated => identifier "app.desktopjungle.DesktopJungle"'); fi
+codesign "${SIGN[@]}" "$APP"
 
 echo "Built: $APP"
 echo "Run:   open \"$APP\""
