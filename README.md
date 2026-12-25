@@ -79,7 +79,7 @@ three of its own, 24 in all. The Journal shows only the outlines of the ones you
 | 🎉 **You come back after a long break** | you catch the animals having a party |
 | 🕸️ **It's been days without a restart** | cobwebs grow in the corners |
 
-See any of them right away under **Preview** in the 🌿 menu.
+See any of them right away under **Preview** in the 🌿 menu. **Stop Preview** ends them all.
 
 ## Keep only what you like
 

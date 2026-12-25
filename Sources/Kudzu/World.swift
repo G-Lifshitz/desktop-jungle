@@ -59,8 +59,9 @@ final class WorldWatcher {
     /// The screen went to sleep or was locked, or is back.
     var onAway: (Bool) -> Void = { _ in }
     /// What the Pretend menu asks for, on top of what's true.
-    var pretend: (light: World.Light?, thirsty: Bool, hot: Bool, crowded: Bool, webs: Bool) = (nil, false, false, false, false) { didSet { look() } }
+    var pretend: (light: World.Light?, thirsty: Bool, hot: Bool, crowded: Bool, webs: Bool) = WorldWatcher.truth { didSet { look() } }
 
+    static let truth: (light: World.Light?, thirsty: Bool, hot: Bool, crowded: Bool, webs: Bool) = (nil, false, false, false, false)
     static let longBreak: TimeInterval = 30 * 60
     private var timer: Timer?, powerSource: CFRunLoopSource?, tokens: [(NotificationCenter, NSObjectProtocol)] = []
     private var effort = Effort(), ticks: (busy: Double, all: Double)?, diskFull = false, diskChecked = Date.distantPast

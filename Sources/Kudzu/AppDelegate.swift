@@ -59,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.title = "🌿"
+        statusItem.button?.setAccessibilityLabel("Kudzu")
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
@@ -393,6 +394,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(NSMenuItem(title: "⚠️ \(lastError.localizedDescription)", action: nil, keyEquivalent: ""))
             menu.addItem(.separator())
         }
+        // Easy to forget, and then the app looks broken.
+        if isPreviewing { menu.addItem(item("Stop Preview", #selector(stopPreview))); menu.addItem(.separator()) }
         menu.addItem(item("Show Kudzu", #selector(toggleEnabled), state: enabled))
         menu.addItem(.separator())
         let scenery = choices("Scenery", (Scenery.places + Scenery.seasons).map { ($0.title, $0.rawValue, $0 == settings.scenery) }, #selector(pickScenery(_:)))
@@ -406,6 +409,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(submenu("Help", [item("Welcome Guide", #selector(showWelcome)), .separator(), item("Refresh Desktop", #selector(refreshNow), key: "r"), item("Copy Debug Info", #selector(copyDebug))]))
         menu.addItem(.separator())
         menu.addItem(item("Quit Kudzu", #selector(quit), key: "q"))
+    }
+
+    private var isPreviewing: Bool { scanner.demoAges || watcher.pretend != WorldWatcher.truth }
+
+    @objc private func stopPreview() {
+        watcher.pretend = WorldWatcher.truth
+        if scanner.demoAges { setDemo(false) }
     }
 
     /// To see things without waiting for them. Greyed out if they can't happen now.
