@@ -9,20 +9,23 @@ final class WelcomeModel: ObservableObject {
     @Published private(set) var desktop = Access.unknown
     @Published private(set) var accessibility: Bool
     @Published private(set) var opensAtLogin = LoginItem.isOn
+    /// Whether clicks on the ground go to the app.
+    @Published var plays: Bool { didSet { onPlays(plays) } }
     @Published var preview = false { didSet { onPreview(preview) } }
 
     private let folder: URL
     private let isTrusted: () -> Bool
     private let onAccessChange: () -> Void
-    private let onPreview: (Bool) -> Void
+    private let onPreview: (Bool) -> Void, onPlays: (Bool) -> Void
 
     init(folder: URL, isTrusted: @escaping () -> Bool = AXIsProcessTrusted,
-         onAccessChange: @escaping () -> Void, onPreview: @escaping (Bool) -> Void) {
+         onAccessChange: @escaping () -> Void, onPreview: @escaping (Bool) -> Void, plays: Bool = true, onPlays: @escaping (Bool) -> Void = { _ in }) {
         self.folder = folder
         self.isTrusted = isTrusted
         accessibility = isTrusted()
         self.onAccessChange = onAccessChange
         self.onPreview = onPreview
+        self.plays = plays; self.onPlays = onPlays
         // Already set up, so reading the desktop won't surprise anyone with a question.
         if accessibility { askForDesktop() }
     }
@@ -80,7 +83,7 @@ struct WelcomeView: View {
             VStack(spacing: 6) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 112, height: 112)
                 Text("Welcome to Kudzu").font(.title.bold())
-                Text("Desktop files you ignore get dusty, then mossy, then swallowed by jungle. Open, move or delete one and it blooms.")
+                Text("Files you ignore get overgrown. Open, move or delete one and it blooms. The rest of your desktop is a scenery with animals: jungle, forest, winter and more.")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 16) {
@@ -93,9 +96,13 @@ struct WelcomeView: View {
                     Button("Allow…", action: model.askForAccessibility)
                 }
                 Divider()
-                row("power", "Open at login", LoginItem.isInstalled ? "So your jungle is always there." : "Move the app to your Applications folder first.") {
+                row("power", "Open at login", LoginItem.isInstalled ? "So it's always there." : "Move the app to your Applications folder first.") {
                     Toggle("Open at login", isOn: Binding(get: { model.opensAtLogin }, set: model.setOpensAtLogin))
                         .labelsHidden().toggleStyle(.switch).disabled(!LoginItem.isInstalled && !model.opensAtLogin)
+                }
+                Divider()
+                row("hand.tap", "Click the ground", "Plant things along the bottom of the desktop. Clicks there won't go to Finder, but icons work as usual.") {
+                    Toggle("Click the ground", isOn: $model.plays).labelsHidden().toggleStyle(.switch)
                 }
                 Divider()
                 row("leaf", "Preview", "Pretend every file is old, until you close this window.") {

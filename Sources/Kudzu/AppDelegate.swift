@@ -116,7 +116,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     // Watching has to begin again to use a permission it didn't have.
                     if self.started, self.enabled { self.monitor.start() } else { self.start() }
                 },
-                onPreview: { [weak self] in self?.setDemo($0) })
+                onPreview: { [weak self] in self?.setDemo($0) },
+                plays: effects.contains(.plant),
+                onPlays: { [weak self] on in
+                    guard let self else { return }
+                    var switches = self.settings.switches
+                    for e in [Effect.plant, .shake] { switches[e] = on }
+                    self.settings.switches = switches
+                })
             welcome = WelcomeWindow(model: model) { [weak self] in
                 guard let self else { return }
                 self.welcome = nil
