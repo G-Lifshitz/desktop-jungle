@@ -5,7 +5,7 @@ final class SettingsWindow: NSWindow {
     enum Page: String, CaseIterable {
         case general = "General", scenery = "Scenery", interaction = "Interaction", reactions = "Reactions"
         var symbol: String { [.general: "gearshape", .scenery: "photo", .interaction: "cursorarrow.click", .reactions: "moon.stars"][self]! }
-        var height: Double { [.general: 350, .scenery: 660, .interaction: 625, .reactions: 535][self]! }
+        var height: Double { [.general: 350, .scenery: 660, .interaction: 625, .reactions: 450][self]! }
     }
 
     init(settings: Settings, page: Page = .general) {
