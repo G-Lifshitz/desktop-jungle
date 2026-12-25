@@ -130,7 +130,7 @@ That builds the app, puts it in Applications and opens it.
 A welcome window explains the two permissions it needs:
 
 - **Desktop folder**, to see how long files have been ignored.
-- **Accessibility**, to see where each icon is.
+- **Accessibility**, to see where each icon is. If you downloaded the app, macOS asks for this one again after an update.
 
 🔒 There is no network code in the app. Nothing leaves your Mac.
 
@@ -232,5 +232,4 @@ swift scripts/clip-files.swift stop
 
 [MIT](LICENSE)
 
-The app's icon was made with an AI image generator and finished by hand in code. Everything
-the app draws on your desktop is drawn by its own code.
+The app's icon was made with an AI image generator. Everything the app draws on your desktop is drawn by its own code.
