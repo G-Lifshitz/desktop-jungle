@@ -69,7 +69,7 @@ struct Brush {
 
     var image: CGImage? { ctx.makeImage() }
 
-    func isolated(_ body: () -> Void) { ctx.saveGState(); body(); ctx.restoreGState() }
+    func isolated(_ body: () throws -> Void) rethrows { ctx.saveGState(); defer { ctx.restoreGState() }; try body() }
 
     /// Context shadows ignore the transform, so offsets are in upward pixels.
     func shadow(_ on: Bool, blur: Double = 0, drop: Double = 0, alpha: Double = 0) {
