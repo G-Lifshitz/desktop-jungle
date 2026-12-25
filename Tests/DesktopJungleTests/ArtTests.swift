@@ -256,6 +256,50 @@ final class ArtTests: XCTestCase {
         XCTAssertTrue(window.ignoresMouseEvents, "switched off, it's click-through again")
     }
 
+    /// A display to the left of the main one, and lower.
+    private final class SecondScreen: NSScreen {
+        override var frame: NSRect { NSRect(x: -1200, y: -300, width: 1200, height: 800) }
+        override var visibleFrame: NSRect { NSRect(x: -1200, y: -300, width: 1200, height: 775) }
+        override var backingScaleFactor: CGFloat { 1 }
+        override var deviceDescription: [NSDeviceDescriptionKey: Any] { [:] }
+    }
+
+    func testEachDisplayHasItsOwnGround() throws {
+        let top = try XCTUnwrap(NSScreen.screens.first).frame.height, view = OverlayView(screen: SecondScreen())
+        // Finder's coordinates count down from the top of the main display.
+        let icon = CGRect(x: -400, y: top - (-100) - 64, width: 64, height: 64)
+        view.setBackdrop([BackdropIcon(id: "a", frame: icon, shape: .stack)], scene: .forest, style: .botanical)
+        XCTAssertTrue(view.isPlayable(at: pt(-600, -298)))
+        XCTAssertFalse(view.isPlayable(at: pt(600, 2)), "that's the other display")
+        XCTAssertFalse(view.isPlayable(at: pt(-368, -68)), "Finder's icon")
+        XCTAssertFalse(view.isPlayable(at: pt(-600, 200)))
+        let perch = PerchView(screen: SecondScreen())
+        perch.show([(Perch(window: 1, left: -900, right: -300, y: top - 100), 1), (Perch(window: 2, left: 100, right: 900, y: 300), 1)], scene: .snow, style: .paper, shaken: [], moving: false)
+        XCTAssertEqual(perch.layer?.sublayers?.map(\.frame.minX), [300])
+        XCTAssertEqual(try XCTUnwrap(perch.layer?.sublayers?.first).frame.minY, 400 - PerchPainter.below)
+    }
+
+    func testTwoDisplaysKeepTheirOwnPlants() throws {
+        let name = "app.desktopjungle.tests.garden", store = try XCTUnwrap(UserDefaults(suiteName: name))
+        store.removePersistentDomain(forName: name)
+        defer { store.removePersistentDomain(forName: name) }
+        Garden(store: store, display: "1200x800")[.forest] = [.init(x: 0.5, down: 4, seed: 1)]   // an earlier version's
+        let a = Garden(store: store, display: "A", before: "1200x800"), b = Garden(store: store, display: "B", before: "1200x800")
+        XCTAssertEqual(a[.forest].count, 1)
+        a[.forest] = []; b[.forest].append(.init(x: 0.2, down: 4, seed: 2))
+        XCTAssertEqual(Garden(store: store, display: "A", before: "1200x800")[.forest].count, 0)
+        XCTAssertEqual(Garden(store: store, display: "B")[.forest].count, 2)
+    }
+
+    func testSettingsWindowIsNamedAfterItsPage() throws {
+        let name = "app.desktopjungle.tests.title", store = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { store.removePersistentDomain(forName: name) }
+        let window = SettingsWindow(settings: Settings(store: store), page: .scenery)
+        XCTAssertEqual(window.title, "Scenery")
+        (window.contentViewController as? NSTabViewController)?.selectedTabViewItemIndex = 3
+        XCTAssertEqual(window.title, "Reactions")
+    }
+
     func testWindowTopsClearUpAfterThemselves() throws {
         let screen = try XCTUnwrap(NSScreen.screens.first), view = PerchView(screen: screen)
         let edge = Perch(window: 7, left: 200, right: 420, y: 300), moved = Perch(window: 7, left: 240, right: 460, y: 340)
