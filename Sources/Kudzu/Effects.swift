@@ -25,7 +25,7 @@ enum Effect: String, CaseIterable {
 
     // The scenery's own parts, in the order Settings lists them.
     static let byDay: [Effect] = [.hills, .props, .residents, .volcano, .drift, .toppings, .butterflies, .fish, .roller]
-    static let byNight: [Effect] = [.fireflies, .glow, .owl, .sleeper]
+    static let byNight: [Effect] = [.sunset, .darkness, .moon, .fireflies, .glow, .owl, .sleeper]
 
     /// What this part is called in a scenery. nil if that scenery hasn't got it.
     func name(in scene: Scene) -> String? {
@@ -51,6 +51,9 @@ enum Effect: String, CaseIterable {
         case .residents: return scene.visitor + "s"
         case .fireflies: return [.jungle, .forest, .spring, .summer, .autumn].contains(scene) ? "Fireflies" : nil
         case .glow: return scene == .ocean ? "Jellyfish" : [.jungle, .forest, .spring, .autumn].contains(scene) ? "Glowing mushrooms" : nil
+        case .sunset: return "Glow at sunrise and sunset"
+        case .darkness: return "Darker desktop"
+        case .moon: return scene == .ocean ? nil : "Moon and stars"
         case .owl: return scene == .ocean ? nil : "Owl"
         case .sleeper: return "Sleeping \(scene.visitor.lowercased())"
         default: return nil

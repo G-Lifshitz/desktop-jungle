@@ -89,7 +89,7 @@ struct SettingsPage: View {
             .pickerStyle(.segmented)
         }
         Section("Show") { parts(Effect.byDay, scene) }
-        Section("Show at night") { parts(Effect.byNight, scene) }
+        Section("Show in the evening and at night") { parts(Effect.byNight, scene) }
     }
 
     @ViewBuilder private var interaction: some View {
@@ -113,9 +113,6 @@ struct SettingsPage: View {
     @ViewBuilder private var reactions: some View {
         Section("Time of day") {
             row(.light, "Day and night", "The scenery follows the clock.")
-            row(.sunset, "Glow at sunrise and sunset")
-            row(.darkness, "Darken the desktop at night", "Also dims your icons a little.")
-            row(.moon, "Moon and stars")
         }
         Section("Your Mac") {
             row(.battery, "Low battery", "Plants wilt until you plug in.")

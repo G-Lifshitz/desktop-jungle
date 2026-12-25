@@ -97,7 +97,7 @@ final class EffectsTests: XCTestCase {
         for scene in Scene.allCases {
             XCTAssertEqual(Effect.toppings.name(in: scene) != nil, BackdropPainter.hasTopping(scene), "\(scene)")
             XCTAssertEqual(Effect.drift.name(in: scene) != nil, !BackdropPainter.drifts(scene, .botanical).isEmpty, "\(scene)")
-            for (list, world) in [(Effect.byDay, World()), (Effect.byNight, World(light: .night))] {
+            for (list, world) in [(Effect.byDay, World()), ([.sunset], World(light: .dusk)), (Effect.byNight.filter { $0 != .sunset }, World(light: .night))] {
                 for e in list where e != .toppings {
                     let with = backdrop(scene, world, .all), without = backdrop(scene, world, Effects.all.subtracting([e]))
                     with.setMoving(true); without.setMoving(true)
