@@ -32,6 +32,8 @@ files, and they are never changed.
 Open **Settings…** in the 🌿 menu. Each one dresses the whole desktop, and old files get
 overgrown in its own way.
 
+<img src="assets/sceneries.png" alt="The eight sceneries: Jungle, Forest, Desert, Winter, Ocean, Summer, Spring and Autumn, each with an overgrown folder.">
+
 | | On your desktop | In files you ignore |
 |---|---|---|
 | 🌴 **Jungle** | banana plants, monsteras and fireflies | moss, vines and a monkey |
