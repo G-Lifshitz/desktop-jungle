@@ -64,7 +64,9 @@ final class OverlayView: NSView {
     var isMoving: Bool { backdrop?.isMoving ?? false }
     /// How high the Dock reaches.
     private let floor: Double
-    private lazy var garden = Garden(store: .standard, display: "\(Int(bounds.width))x\(Int(bounds.height))")
+    private lazy var garden = Garden(store: .standard, display: display, before: "\(Int(bounds.width))x\(Int(bounds.height))")
+    /// Tells two displays of the same size apart.
+    private let display: String
 
     // Playing with the ground
     var visitors = true
@@ -78,6 +80,8 @@ final class OverlayView: NSView {
         screenFrame = screen.frame
         mainHeight = NSScreen.screens.first?.frame.height ?? screen.frame.height
         pixelsPerPoint = screen.backingScaleFactor
+        let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+        display = id.flatMap { CGDisplayCreateUUIDFromDisplayID($0)?.takeRetainedValue() }.map { CFUUIDCreateString(nil, $0) as String } ?? ""
         floor = max(0, screen.visibleFrame.minY - screen.frame.minY)
         super.init(frame: CGRect(origin: .zero, size: screen.frame.size))
         wantsLayer = true

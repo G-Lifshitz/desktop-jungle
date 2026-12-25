@@ -12,10 +12,10 @@ final class Garden {
     private let store: UserDefaults?, key: String
     private var all: [String: [[Double]]]
 
-    /// No store means it's forgotten on quitting.
-    init(store: UserDefaults? = nil, display: String = "") {
+    /// No store means it's forgotten on quitting. `before` is what an earlier version called the display.
+    init(store: UserDefaults? = nil, display: String = "", before: String = "") {
         self.store = store; key = "garden \(display)"
-        all = store?.dictionary(forKey: key) as? [String: [[Double]]] ?? [:]
+        all = (store?.dictionary(forKey: key) ?? store?.dictionary(forKey: "garden \(before)")) as? [String: [[Double]]] ?? [:]
     }
 
     subscript(scene: Scene) -> [Sprout] {
