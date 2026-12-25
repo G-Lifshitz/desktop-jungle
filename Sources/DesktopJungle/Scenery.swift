@@ -40,6 +40,8 @@ enum Scenery: String, CaseIterable {
 enum Scene: String, CaseIterable {
     case jungle, forest, desert, snow, ocean, spring, summer, autumn
 
+    var title: String { self == .snow ? "Winter" : rawValue.capitalized }
+
     /// The animal that lives in files ignored for three months, and runs along windows.
     var visitor: String {
         switch self {
