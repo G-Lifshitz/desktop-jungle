@@ -50,6 +50,7 @@ overgrown in its own way.
   see what falls out, or who. Kick the ball. Brush past things and they sway.
 - **The animals**: a couple of them live on the ground. They stroll, eat, sit about and look at
   your pointer. Click one and it jumps. At night they sleep, unless you wake one.
+- **Feeding**: right-click the ground and choose **Feed**, or shake a tree. They come running.
 - **Your windows**: snow, leaves and sand settle on top of windows that keep still, and
   fall off when you move them. Now and then an animal runs along the top.
 
