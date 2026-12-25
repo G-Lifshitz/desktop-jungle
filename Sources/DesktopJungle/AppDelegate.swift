@@ -59,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
+        NSApp.mainMenu = shortcuts()
         rebuildWindows()
         settings.onChange = { [weak self] in self?.updateWatcher(); self?.scheduleSquirrel(); self?.render() }
 
@@ -314,6 +315,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var squirrelHomes: [PlantItem] { effects.contains(.peeks) ? items.filter { Growth(days: $0.days).hidesSquirrel } : [] }
 
+    private var canVisit: Bool { !squirrelHomes.isEmpty || effects.contains(.run) }
+
     private func showSquirrel(anywhere: Bool) {
         guard enabled, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
               let top = NSScreen.screens.first?.frame.height else { return }
@@ -380,7 +383,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let lights = World.Light.allCases.map { add($0.rawValue.capitalized, #selector(pretendLight(_:)), effects.contains(.light), state: now.light == $0, value: $0.rawValue) }
         let time = submenu("Time of Day", [add("Current Time", #selector(pretendLight(_:)), effects.contains(.light), state: now.light == nil), .separator()] + lights)
         return [
-            add(scene.visitor, #selector(callSquirrel), !squirrelHomes.isEmpty || effects.contains(.run)),
+            add(scene.visitor, #selector(callSquirrel), canVisit),
             add("Flowers", #selector(previewBloom), effects.contains(.bloom)),
             add("Party", #selector(pretendReturn), effects.contains(.party)),
             .separator(),
@@ -391,6 +394,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             add("Disk Almost Full", #selector(pretendState(_:)), effects.contains(.disk), state: now.crowded, tag: 2),
             add("Not Restarted for Days", #selector(pretendState(_:)), effects.contains(.webs), state: now.webs, tag: 3)
         ]
+    }
+
+    /// Never seen, but without it ⌘W and ⌘Q do nothing in the app's windows.
+    private func shortcuts() -> NSMenu {
+        let menu = NSMenu()
+        menu.items = [submenu("", [item("Quit Desktop Jungle", #selector(quit), key: "q")]),
+                      submenu("Window", [NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")])]
+        return menu
     }
 
     private func submenu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
@@ -434,7 +445,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu(), clear = item("Remove All Plants", #selector(clearGarden))
         if !windows.contains(where: \.overlayView.hasGarden) { clear.action = nil }
         menu.addItem(clear)
-        menu.addItem(item("Show \(scene.visitor)", #selector(callSquirrel)))
+        let visit = item("Show \(scene.visitor)", #selector(callSquirrel))
+        if !canVisit { visit.action = nil }
+        menu.addItem(visit)
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(showSettings)))
         return menu
