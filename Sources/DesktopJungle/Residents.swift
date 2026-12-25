@@ -9,7 +9,7 @@ final class Residents {
         /// `layer` is where it is and which way it faces, `body` what it looks like.
         let layer = CALayer(), body = CALayer(), zoom, down: Double
         fileprivate(set) var x: Double, right = false, act = Act.rest
-        fileprivate var next: DispatchWorkItem?, noticed = Date.distantPast
+        fileprivate var next: DispatchWorkItem?, noticed = Date.distantPast, watching = Date.distantPast
         /// When it goes back to sleep, if it was woken.
         fileprivate var bedtime: Date?
 
@@ -212,6 +212,9 @@ final class Residents {
         for one in list where one.act == .rest && !one.layer.isHidden {
             let dx = p.x - one.x, dy = p.y - one.layer.position.y
             guard abs(dx) < 260, dy > -60, dy < 300, abs(dx) > 14 || dy > 40 else { continue }
+            // It loses interest after a few seconds, and has a life to get on with.
+            let watched = Date().timeIntervalSince(one.watching)
+            if watched > 20 { one.watching = Date() } else if watched > 5 { continue }
             guard one.right != (dx > 0) || Date().timeIntervalSince(one.noticed) > 0.6 else { continue }
             one.noticed = Date()
             face(one, right: dx > 0); show(one, dy > 60 ? .up : .stop)

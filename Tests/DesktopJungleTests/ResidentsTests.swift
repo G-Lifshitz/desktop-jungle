@@ -60,6 +60,9 @@ final class ResidentsTests: XCTestCase {
         r.notice(pt(one.x + 120, one.layer.position.y + 20)); XCTAssertTrue(one.right)
         r.notice(pt(one.x - 120, one.layer.position.y + 20)); XCTAssertFalse(one.right)
         r.notice(pt(one.x + 900, 200)); XCTAssertFalse(one.right, "too far off to care")
+        wait(5.2)
+        let before = one.right, act = one.act
+        if act == .rest { r.notice(pt(one.x + (before ? -120 : 120), one.layer.position.y + 20)); XCTAssertEqual(one.right, before, "seen enough") }
     }
 
     func testOneThatWasWokenGoesBackToSleep() throws {
