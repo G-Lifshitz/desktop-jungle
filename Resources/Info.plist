@@ -22,8 +22,6 @@
     <string>13.0</string>
     <key>LSUIElement</key>
     <true/>
-    <key>NSAppleEventsUsageDescription</key>
-    <string>Kudzu asks Finder where your desktop icons are so it can draw plants on top of them. It never changes your files.</string>
     <key>NSDesktopFolderUsageDescription</key>
     <string>Kudzu reads when your desktop files were last touched to decide how overgrown they look. It never changes your files.</string>
 </dict>

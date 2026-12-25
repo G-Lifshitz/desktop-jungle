@@ -7,7 +7,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var windows: [OverlayWindow] = []
 
     private let scanner = DesktopScanner()
-    private let finderLocator = FinderScriptLocator()
     private lazy var axLocator = AccessibilityLocator(desktopURL: scanner.desktopURL)
     private lazy var monitor = DesktopChangeMonitor(
         folder: scanner.desktopURL, locator: axLocator,
@@ -154,20 +153,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let newFiles = scanner.scan()
         stacksGroupedBy = desktopStackGrouping()
 
-        let locator: IconLocator
-        if AXIsProcessTrusted() {
-            locator = axLocator
-        } else if stacksGroupedBy == nil && welcome == nil {
-            locator = finderLocator
-        } else {
-            // The Finder script's positions are wrong while Stacks are on, so
-            // draw nothing rather than plants in the wrong places. And during setup,
-            // the script would make macOS ask for a permission that isn't needed.
+        // Without knowing where the icons are there's nothing to draw on, and nothing to keep clear of.
+        guard AXIsProcessTrusted() else {
             activeSource = "none"
-            apply(files: newFiles, placements: [], error: LocatorError.notTrusted)
-            return
+            return apply(files: newFiles, placements: [], error: LocatorError.notTrusted)
         }
-
+        let locator = axLocator
         activeSource = locator.title
         locating = true
         locateQueue.async { [weak self] in
@@ -375,8 +366,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var status: String {
         if let lastError {
-            let hint = stacksGroupedBy != nil && !AXIsProcessTrusted() ? " (needed while Stacks are on)" : ""
-            return "⚠️ \(lastError.localizedDescription)\(hint)"
+            return "⚠️ \(lastError.localizedDescription)"
         }
         let missing = unplacedFiles.count
         return "\(files.count) files" + (missing > 0 ? " · \(missing) not placed" : "")

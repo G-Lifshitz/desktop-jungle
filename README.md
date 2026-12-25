@@ -156,8 +156,7 @@ All of them are under **Preview** in the 🌿 menu.
 <br>
 
 - **Icon positions** come from Finder's accessibility tree, which gives exact
-  frames and file URLs. Without that permission it falls back to a Finder script,
-  which only works while Stacks are off. With Stacks on it draws nothing instead.
+  frames and file URLs. Without that permission it draws nothing.
 - **Stacks** are drawn at the stage of the most neglected file inside. Finder
   doesn't list a stack's files, so they are sorted by kind using macOS's own
   rules and translated names. When stacks are grouped by date or tag and there is
