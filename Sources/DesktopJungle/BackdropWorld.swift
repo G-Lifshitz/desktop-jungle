@@ -220,13 +220,15 @@ extension Backdrop {
 
     /// You're back early, and they weren't expecting you.
     func party() {
-        guard !calm else { return }
+        guard !calm, !partying else { return }
         let picture = lit(WorldPainter.animal(scene, hat: true, style: style, scale: pixelsPerPoint)), w = PerchPainter.runnerSize.width, h = PerchPainter.runnerSize.height + 22
         let confetti = [0xF0759C, 0xFFC933, 0x7FB8FF, 0x8CC84B, 0xA58BE0].compactMap { c -> CGImage? in
             guard let b = Brush(size: 8, scale: 2) else { return nil }
             b.fill(CGPath(rect: CGRect(x: 1, y: 2, width: 6, height: 4), transform: nil), .hex(UInt32(c))); return b.image
         }
         let long = 6.0
+        partying = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + long) { [weak self] in self?.partying = false }
         for (i, x) in [0.28, 0.36, 0.44, 0.52, 0.6].enumerated() {
             let l = CALayer(), at = pt(size.width * x, surface(size.width * x) - 8)
             guard !iconFrames.contains(where: { $0.insetBy(dx: -30, dy: -50).contains(pt(at.x, at.y + 20)) }) else { continue }

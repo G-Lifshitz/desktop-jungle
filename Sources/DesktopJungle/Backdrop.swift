@@ -31,7 +31,7 @@ final class Backdrop {
     private(set) var iconFrames: [CGRect] = []
     private(set) var rollerLayer: CALayer?
     var visitor: CALayer?
-    var brushed = 0.0
+    var brushed = 0.0, partying = false
 
     // The time of day and the state of the Mac, see BackdropWorld.swift.
     let world: World, effects: Effects
@@ -58,7 +58,7 @@ final class Backdrop {
 
     /// `place` turns a global frame into one on this display.
     func show(_ new: [BackdropIcon], place: (CGRect) -> CGRect) {
-        let before = icons
+        let before = icons, was = standing
         icons = Dictionary(new.map { ($0.id, $0) }) { $1 }
         let frames = icons.mapValues { place($0.frame) }.filter { $0.value.intersects(back.bounds) }
         for (id, l) in toppingLayers where frames[id] == nil { l.removeFromSuperlayer(); toppingLayers[id] = nil }
@@ -87,6 +87,13 @@ final class Backdrop {
         placeProps(avoiding: iconFrames)
         showSprouts()
         placeWorld()
+        // Smoke, snores and whatever rolls by belong to things that aren't there any more.
+        if isMoving, was != standing { setMoving(false); setMoving(true) }
+    }
+
+    /// Where the things are that something moving starts from.
+    private var standing: [CGRect] {
+        [CGRect(x: 0, y: surface(0), width: 0, height: 0)] + [sleeper, volcano, owl.superlayer].map { $0.map { $0.isHidden ? .zero : $0.frame } ?? .zero }
     }
 
     /// How high the front hill, or the highest one, is at `x` from the bottom of the screen.

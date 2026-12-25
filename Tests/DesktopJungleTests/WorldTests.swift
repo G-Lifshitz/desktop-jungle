@@ -99,6 +99,18 @@ final class WorldTests: XCTestCase {
         }
     }
 
+    /// An icon put on top of the sleeper or the volcano takes the snores and smoke with it.
+    func testNothingIsLeftBehindWhenAnIconCoversIt() throws {
+        for (scene, world) in [(Scene.jungle, World(light: .night)), (.jungle, World(hot: true))] {
+            let b = backdrop(scene, world), it = try XCTUnwrap(world.hot ? b.volcano : b.sleeper)
+            b.setMoving(true)
+            let busy = count(b.front)
+            b.show([BackdropIcon(id: "a", frame: it.frame, shape: .stack)]) { $0 }
+            XCTAssertTrue(it.isHidden); XCTAssertTrue(b.isMoving)
+            XCTAssertEqual(count(b.front), busy - (world.hot ? 4 : 3), "\(world)")
+        }
+    }
+
     /// Set JUNGLE_WORLD to a folder to get pictures of the scenery in every state.
     func testWorldPictures() throws {
         guard let folder = ProcessInfo.processInfo.environment["JUNGLE_WORLD"] else { throw XCTSkip("no JUNGLE_WORLD") }
