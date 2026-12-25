@@ -121,6 +121,12 @@ struct Brush {
 
 func shape(_ build: (CGMutablePath) -> Void) -> CGPath { let p = CGMutablePath(); build(p); return p }
 func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x, y: y) }
+func middle(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
+/// How high a hop is at `q`, if it lasts from `a` to `b`.
+func hop(_ q: Double, from a: Double, to b: Double, high: Double) -> Double {
+    let t = (q - a) / (b - a)
+    return high * 4 * t * (1 - t)
+}
 
 extension CGMutablePath {
     /// Starts the path or goes on with it.

@@ -159,12 +159,14 @@ enum WorldPainter {
             for i in 0...6 { p.move(to: .zero); p.addLine(to: at(i, 1)) }
             for q in [0.2, 0.36, 0.52, 0.68, 0.84] { for i in 0..<6 {
                 let m = at(i, q * 0.86), n = at(i + 1, q * 0.86)
-                p.move(to: at(i, q)); p.addQuadCurve(to: at(i + 1, q), control: pt((m.x + n.x) / 2, (m.y + n.y) / 2))
+                p.move(to: at(i, q)); p.addQuadCurve(to: at(i + 1, q), control: middle(m, n))
             } }
         }, .rgb(255, 255, 255, 0.6), style == .botanical ? 0.8 : style == .paper ? 1.3 : 2)
         // Whoever made it.
         let c = at(3, 0.6)
-        b.stroke(shape { p in for d in [-1.0, 1] { for k in [-3.0, -1, 1, 3] { p.move(to: c); p.addQuadCurve(to: pt(c.x + d * 8, c.y + k * 2), control: pt(c.x + d * 5, c.y + k * 2 - 4)) } } }, .hex(0x24160F), 1)
+        func leg(_ dx: Double, _ dy: Double) -> CGPoint { pt(c.x + dx, c.y + dy) }
+        let sides: [Double] = [-1, 1], legs: [Double] = [-6, -2, 2, 6]
+        b.stroke(shape { p in for d in sides { for y in legs { p.move(to: c); p.addQuadCurve(to: leg(d * 8, y), control: leg(d * 5, y - 4)) } } }, .hex(0x24160F), 1)
         b.circle(c.x, c.y, 3.4, .hex(0x24160F)); b.circle(c.x, c.y - 3.6, 2, .hex(0x24160F))
         return b.image
     }
