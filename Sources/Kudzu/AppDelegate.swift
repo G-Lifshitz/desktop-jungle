@@ -46,6 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var activeSource = "none"
     private var lastError: Error?
+    /// Whether the icons have been found, so there's something to go by.
+    private var located = false
     private var lastLocateMs: Double = 0
 
     /// `--debug` prints the state to stdout whenever it changes.
@@ -189,7 +191,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             detectBlooms(newFiles: newFiles)
             files = newFiles
         }
-        placements = newPlacements
+        // Finder restarting is no reason to clear the desktop. Losing the permission is.
+        let refused = error as? LocatorError == .notTrusted
+        if error == nil || refused { placements = newPlacements; located = !refused }
         lastError = error
 
         let placed = Set(placements.filter { $0.kind == .file }.map(\.name))
@@ -245,9 +249,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         let ids = Set(placements.map(\.id))
         plants = plants.filter { ids.contains($0.key) }
-        let dressed = enabled && started ? placements.map(backdropIcon) : nil
-        perches.show(enabled && started && !effects.isDisjoint(with: .windows) ? (scene, settings.style, effects) : nil)
-        groundPlay.show(enabled && started && !effects.isDisjoint(with: .pointer) ? windows : [])
+        let live = enabled && started
+        let dressed = live && located ? placements.map(backdropIcon) : nil
+        perches.show(live && !effects.isDisjoint(with: .windows) ? (scene, settings.style, effects) : nil)
+        // While it isn't sure where the icons are, every click is Finder's.
+        groundPlay.show(live && located && lastError == nil && !effects.isDisjoint(with: .pointer) ? windows : [])
         for w in windows {
             w.overlayView.visitors = effects.contains(.peeks)
             w.overlayView.items = enabled ? items : []
