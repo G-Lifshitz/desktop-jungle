@@ -23,11 +23,13 @@ final class IconShape {
         }
         guard let mask = brush.image, let data = brush.ctx.data else { return nil }
         let bytes = data.assumingMemoryBound(to: UInt8.self)
-        let top: [Double?] = (0..<64).map { x in
-            (0..<128).first { y in bytes[(y * 128 + x * 2) * 4 + 3] > 150 }.map { Double($0) / 2 }
+        func solid(_ x: Int, _ y: Int) -> Bool { bytes[(y * 128 + x) * 4 + 3] > 150 }
+        let top: [Double?] = (0..<64).map { x -> Double? in
+            let first = (0..<128).first { solid(x * 2, $0) }
+            return first.map { Double($0) / 2 }
         }
         guard let l = top.firstIndex(where: { $0 != nil }), let r = top.lastIndex(where: { $0 != nil }), r - l > 8 else { return nil }
-        let lowest: Int = (0..<128).last(where: { y in (l * 2...r * 2).contains(where: { x in bytes[(y * 128 + x) * 4 + 3] > 150 }) }) ?? 127
+        let lowest: Int = (0..<128).last(where: { y in (l * 2...r * 2).contains(where: { solid($0, y) }) }) ?? 127
         bottom = Double(lowest + 1) / 2
         self.mask = mask; self.top = top; left = Double(l); right = Double(r)
     }
