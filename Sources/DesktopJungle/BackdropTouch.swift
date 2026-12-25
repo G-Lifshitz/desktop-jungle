@@ -68,6 +68,7 @@ extension Backdrop {
             let l = props[i].1
             sway(l, 0.13)
             shower(from: l.frame)
+            if effects.contains(.feed) { residents?.drop(from: pt(l.frame.midX, l.frame.midY + l.frame.height * 0.2)) }
             if visitors, .random(in: 0..<3) == 0 { popUp(beside: l.frame) }
         case .resident(let i): residents?.poke(i, from: p)
         case .find: takeFind()

@@ -5,7 +5,7 @@ import Foundation
 enum Effect: String, CaseIterable {
     case growth, bloom, peeks
     case hills, props, toppings, volcano, drift, fireflies, butterflies, fish, roller, residents
-    case plant, shake, brush, finds
+    case plant, shake, brush, finds, feed
     case settle, land, run
     case light, darkness, moon, owl, sleeper, glow, battery, heat, disk, party, webs
 
@@ -15,6 +15,7 @@ enum Effect: String, CaseIterable {
         case .bloom, .peeks: return [.growth]
         case .props, .volcano, .roller, .residents, .plant, .shake, .brush, .finds, .disk, .party: return [.hills]
         case .fireflies, .darkness, .moon: return [.light]
+        case .feed: return [.residents]
         case .owl: return [.light, .props]
         case .sleeper, .glow: return [.light, .hills]
         default: return []

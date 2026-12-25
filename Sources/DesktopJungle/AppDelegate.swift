@@ -139,7 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         windows = NSScreen.screens.map { OverlayWindow(screen: $0) }
         for w in windows {
             if enabled { w.orderFrontRegardless() }
-            w.overlayView.groundMenu = { [weak self] in self?.groundMenu() ?? NSMenu() }
+            w.overlayView.groundMenu = { [weak self, weak w] in w.flatMap { self?.groundMenu($0.overlayView) } ?? NSMenu() }
             w.overlayView.onFind = { [weak self] in self?.journal.add($0) ?? false }
         }
     }
@@ -482,10 +482,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// The ground takes right-clicks too, so it offers something of its own.
-    private func groundMenu() -> NSMenu {
+    private func groundMenu(_ view: OverlayView) -> NSMenu {
         let menu = NSMenu(), clear = item("Remove All Plants", #selector(clearGarden))
         if !windows.contains(where: \.overlayView.hasGarden) { clear.action = nil }
+        let feed = item("Feed the \(scene.visitor)s", #selector(feedAnimals(_:)))
+        feed.representedObject = view
+        if !view.canFeed { feed.action = nil }
+        menu.addItem(feed)
         menu.addItem(clear)
+        menu.addItem(.separator())
         let visit = item("Show \(scene.visitor)", #selector(callSquirrel))
         if !canVisit { visit.action = nil }
         menu.addItem(visit)
@@ -493,6 +498,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Settings…", #selector(showSettings)))
         return menu
     }
+
+    @objc private func feedAnimals(_ sender: NSMenuItem) { (sender.representedObject as? OverlayView)?.feed() }
 
     @objc private func clearGarden() { windows.forEach { $0.overlayView.clearGarden() } }
 

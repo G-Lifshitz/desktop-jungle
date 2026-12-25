@@ -74,7 +74,7 @@ final class OverlayView: NSView {
     var onPointer: (() -> Void)?
     var groundMenu: (() -> NSMenu)?
     var onFind: (Find) -> Bool = { _ in false }
-    private var pointer: CGPoint?
+    private var pointer: CGPoint?, menuPoint: CGPoint?
     private var partyUntil: Date?
 
     init(screen: NSScreen) {
@@ -180,6 +180,17 @@ final class OverlayView: NSView {
         backdrop?.offer(find, counts: counts, stay: stay) { p in !counts || IconHitTest.isDesktop(NSPoint(x: p.x + self.screenFrame.minX, y: p.y + self.screenFrame.minY)) } ?? false
     }
 
+    var canFeed: Bool { backdrop?.residents?.canEat ?? false }
+    /// Drops a little food where the menu was opened, or else among the animals.
+    func feed() {
+        guard let b = backdrop, let r = b.residents else { return }
+        let x = menuPoint?.x ?? r.list.first?.x ?? bounds.midX
+        menuPoint = nil
+        for i in 0..<3 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.18) { [weak r] in r?.drop(from: pt(x + Double(i - 1) * 34, b.surface(clamp(x, 0, b.size.width)) + 60)) }
+        }
+    }
+
     var hasGarden: Bool { !(backdrop.map { $0.garden[$0.scene].isEmpty } ?? true) }
     func clearGarden() { if let b = backdrop { b.garden[b.scene] = []; b.showSprouts() } }
 
@@ -199,7 +210,7 @@ final class OverlayView: NSView {
         pointer = p
         backdrop?.press(at: p, visitors: visitors, again: event.clickCount > 1)
     }
-    override func menu(for event: NSEvent) -> NSMenu? { groundMenu?() }
+    override func menu(for event: NSEvent) -> NSMenu? { menuPoint = convert(event.locationInWindow, from: nil); return groundMenu?() }
 
     func canBrush(at screenPoint: CGPoint) -> Bool {
         screenFrame.contains(screenPoint) && backdrop?.canBrush(at: pt(screenPoint.x - screenFrame.minX, screenPoint.y - screenFrame.minY)) ?? false

@@ -10,20 +10,30 @@ final class Residents {
         let layer = CALayer(), body = CALayer(), zoom, down: Double
         fileprivate(set) var x: Double, right = false, act = Act.rest
         fileprivate var next: DispatchWorkItem?, noticed = Date.distantPast, watching = Date.distantPast
+        fileprivate var meal: Food?
         /// When it goes back to sleep, if it was woken.
         fileprivate var bedtime: Date?
 
         fileprivate init(x: Double, zoom: Double, down: Double) { self.x = x; self.zoom = zoom; self.down = down }
     }
 
+    final class Food {
+        let layer = CALayer(), x: Double
+        fileprivate var claimed = false
+        fileprivate init(x: Double) { self.x = x }
+    }
+
     private weak var home: Backdrop?
+    private(set) var food: [Food] = []
+    static let most = 6
+    private lazy var meal = home.flatMap { $0.lit(SproutPainter.food($0.scene, style: $0.style, scale: $0.pixelsPerPoint)) }
     private(set) var list: [One] = []
     /// Where they can go without walking over an icon or its name.
     private(set) var spans: [ClosedRange<Double>] = []
     private(set) var isMoving = false
     private lazy var looks = Dictionary(uniqueKeysWithValues: PerchPainter.Pose.allCases.compactMap { p in picture(p).map { (p, $0) } })
     // For testing: open … --args -restless YES
-    private let restless = UserDefaults.standard.bool(forKey: "restless")
+    static var restless = UserDefaults.standard.bool(forKey: "restless")
 
     init(_ home: Backdrop) {
         self.home = home
@@ -56,6 +66,7 @@ final class Residents {
 
     /// The icons, or the ground, changed.
     func place() {
+        clearFood()
         guard let home else { return }
         spans = home.spans()
         for one in list {
@@ -92,6 +103,7 @@ final class Residents {
     /// Everything it was doing stops where it is.
     private func halt(_ one: One) {
         one.next?.cancel(); one.next = nil
+        one.meal?.claimed = false; one.meal = nil
         if one.act == .walk, let p = one.layer.presentation() { one.x = p.position.x }
         one.act = .rest
         still {
@@ -118,7 +130,7 @@ final class Residents {
     private func rest(_ one: One, blinks: Int = .random(in: 1...3)) {
         one.act = .rest
         show(one, .stop)
-        after(restless ? 0.5 : .random(in: 1.4...4.5), one) { me, one in
+        after(Self.restless ? 0.5 : .random(in: 1.4...4.5), one) { me, one in
             if let t = one.bedtime, Date() > t { return me.sleep(one) }
             guard blinks > 0 else { return me.act(one) }
             me.show(one, .blink)
@@ -127,6 +139,7 @@ final class Residents {
     }
 
     private func act(_ one: One) {
+        if fetch(one) { return }
         switch Double.random(in: 0..<1) {
         case ..<0.5: stroll(one)
         case ..<0.78: eat(one)
@@ -188,6 +201,56 @@ final class Residents {
         after(0.34 * Double(bites), one) { $0.rest($1) }
     }
 
+    // MARK: Feeding
+
+    /// Whether anyone is up and about to eat.
+    var canEat: Bool { isMoving && home?.effects.contains(.feed) == true && list.contains { !$0.layer.isHidden } }
+
+    /// Something to eat drops from `p`. Whoever is nearest comes for it.
+    func drop(from p: CGPoint) {
+        guard let home, canEat, food.count < Self.most, let x = spans.map({ min($0.upperBound, max($0.lowerBound, p.x)) }).min(by: { abs($0 - p.x) < abs($1 - p.x) }) else { return }
+        let f = Food(x: x), l = f.layer, y = max(0, home.surface(x) - 14) - 2, high = max(40, p.y - y)
+        l.contents = meal; l.anchorPoint = CGPoint(x: 0.5, y: 0); l.bounds = CGRect(x: 0, y: 0, width: 20, height: 20); l.position = pt(x, y); l.zPosition = 20
+        let fall = CAKeyframeAnimation(keyPath: "position")
+        fall.duration = 0.75
+        fall.values = (0...20).map { k in   // down, and one small bounce
+            let q = Double(k) / 20, up = q < 0.6 ? high * (1 - pow(q / 0.6, 2)) : 12 * 4 * (q - 0.6) / 0.4 * (1 - (q - 0.6) / 0.4)
+            return pt(p.x + (x - p.x) * min(1, q / 0.6), y + up)
+        }
+        l.add(fall, forKey: "fall")
+        home.planted.addSublayer(l); food.append(f)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.tempt() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 90) { [weak self, weak f] in if let self, let f, !f.claimed { self.remove(f) } }
+    }
+
+    private func remove(_ f: Food) { f.layer.removeFromSuperlayer(); food.removeAll { $0 === f } }
+    private func clearFood() { food.forEach { $0.layer.removeFromSuperlayer() }; food = [] }
+
+    /// Whoever isn't at a meal already may go, the nearest first.
+    private func tempt() {
+        guard isMoving else { return }
+        for f in food where !f.claimed {
+            let idle = list.filter { $0.meal == nil && $0.act != .busy && !$0.layer.isHidden }
+            guard let one = idle.min(by: { abs(($0.layer.presentation() ?? $0.layer).position.x - f.x) < abs(($1.layer.presentation() ?? $1.layer).position.x - f.x) }) else { return }
+            halt(one)
+            if !fetch(one) { rest(one) }
+        }
+    }
+
+    /// Goes to the nearest thing to eat, if there's any it can reach.
+    private func fetch(_ one: One) -> Bool {
+        guard let span = spans.first(where: { $0.contains(one.x) }), let f = food.filter({ !$0.claimed && span.contains($0.x) }).min(by: { abs($0.x - one.x) < abs($1.x - one.x) }) else { return false }
+        f.claimed = true; one.meal = f
+        // It stops with its mouth over it.
+        let right = f.x > one.x, reach = 13 * one.zoom, goal = min(span.upperBound, max(span.lowerBound, f.x + (right ? -reach : reach)))
+        walk(one, to: goal, hurry: 0.9) { me, one in
+            me.face(one, right: right)
+            one.meal = nil; me.remove(f)
+            me.eat(one)
+        }
+        return true
+    }
+
     private func lookAbout(_ one: One) {
         one.act = .busy
         show(one, .up)
@@ -241,7 +304,7 @@ final class Residents {
     func woke(at x: Double) {
         guard let home else { return }
         let one = add(x: x, zoom: 1, down: 9)
-        one.bedtime = Date().addingTimeInterval(restless ? 2 : .random(in: 60...100))
+        one.bedtime = Date().addingTimeInterval(Self.restless ? 2 : .random(in: 60...100))
         still { one.layer.position = spot(one, x) }
         poke(list.count - 1, from: pt(x + (x > home.size.width / 2 ? 1 : -1), 0))
     }
