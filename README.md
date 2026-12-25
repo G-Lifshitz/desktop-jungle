@@ -52,7 +52,8 @@ overgrown in its own way.
   your pointer. Click one and it jumps. At night they sleep, unless you wake one.
 - **Feeding**: right-click the ground and choose **Feed**, or shake a tree. They come running.
 - **Your windows**: snow, leaves and sand settle on top of windows that keep still, and
-  fall off when you move them. Now and then an animal runs along the top.
+  fall off when you move them. Now and then an animal runs along the top
+  and jumps to the next window if it's close enough.
 
 What you plant stays until you pick it, or
 right-click the ground and choose **Remove All Plants**.
