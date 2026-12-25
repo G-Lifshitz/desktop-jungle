@@ -231,14 +231,14 @@ final class Backdrop {
     }
 
     private func roller() -> CALayer {
-        let l = CALayer(), r = 21.0
+        let l = CALayer(), r = 21.0, wide: Double = 32 * r / 13
         l.contents = lit(BackdropPainter.roller(scene, style, scale: r / 13 * pixelsPerPoint))
-        l.bounds = CGRect(x: 0, y: 0, width: 32 * r / 13, height: 32 * r / 13)
+        l.bounds = CGRect(x: 0, y: 0, width: wide, height: wide)
         l.position = CGPoint(x: -200, y: 0)
-        let from = -300.0, length = size.width + 1200, seconds = 34.0
+        let from = -300.0, length: Double = size.width + 1200, seconds = 34.0
         let path = shape { p in
             for k in 0...240 {
-                let x = from + length * Double(k) / 240
+                let x: Double = from + length * (Double(k) / 240)
                 p.begin(k == 0, pt(x, surface(clamp(x, 0, size.width)) + r - 5 + abs(sin(x * 0.012)) * 26))
             }
         }

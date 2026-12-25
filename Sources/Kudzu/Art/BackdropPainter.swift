@@ -157,10 +157,16 @@ enum BackdropPainter {
     }
 
     static func fern(_ b: Brush, _ x: Double, _ y: Double, _ h: Double, _ n: Int, _ style: ArtStyle) {
-        for i in (0..<n).sorted(by: { abs($0 * 2 - n + 1) < abs($1 * 2 - n + 1) }) {
-            let q = Double(i) / Double(n - 1) * 2 - 1, tall = h * (1 - 0.35 * abs(q))
-            let end = pt(x + q * h * 0.62, y - tall * (1 - 0.45 * abs(q))), bend = pt(x + q * h * 0.2, y - tall * 1.05)
-            func at(_ t: Double) -> CGPoint { let u = 1 - t; return pt(u * u * x + 2 * u * t * bend.x + t * t * end.x, u * u * y + 2 * u * t * bend.y + t * t * end.y) }
+        func off(_ i: Int) -> Int { abs(i * 2 - n + 1) }
+        for i in (0..<n).sorted(by: { off($0) < off($1) }) {
+            let q: Double = Double(i) / Double(n - 1) * 2 - 1, tall: Double = h * (1 - 0.35 * abs(q))
+            let endX: Double = x + q * h * 0.62, endY: Double = y - tall * (1 - 0.45 * abs(q))
+            let bendX: Double = x + q * h * 0.2, bendY: Double = y - tall * 1.05
+            func at(_ t: Double) -> CGPoint {
+                let u = 1 - t, a = u * u, b = 2 * u * t, c = t * t
+                let px: Double = a * x + b * bendX + c * endX, py: Double = a * y + b * bendY + c * endY
+                return pt(px, py)
+            }
             b.stroke(shape { p in p.move(to: at(0)); for k in 1...16 { p.addLine(to: at(Double(k) / 16)) } }, .hex(0x1F6B45), 2)
             for k in 3...15 {
                 let t = Double(k) / 16, c = at(t), d = at(min(1, t + 0.03)), a = atan2(d.y - c.y, d.x - c.x)

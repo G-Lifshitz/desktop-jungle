@@ -42,7 +42,7 @@ final class FindTests: XCTestCase {
         b.press(at: p)
         XCTAssertNil(b.visit); XCTAssertEqual(Array(journal.found.keys), [.octopus])
         XCTAssertNotEqual(b.target(at: p), .find, "only once")
-        if !b.calm { RunLoop.main.run(until: Date().addingTimeInterval(3.6)) }
+        RunLoop.main.run(until: Date().addingTimeInterval(3.6))   // it fades with Reduce Motion on too
         XCTAssertEqual(b.planted.sublayers?.count, still); XCTAssertEqual(b.front.sublayers?.count, air.map { $0 + 1 }, "only what always moves")
     }
 

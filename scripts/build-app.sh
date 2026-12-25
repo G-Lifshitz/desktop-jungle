@@ -1,19 +1,23 @@
 #!/bin/bash
 # Builds Kudzu and wraps it in a .app bundle (needed for the
 # permission prompts and for running as a menu bar-only app).
-# UNIVERSAL=1 builds for both Apple silicon and Intel; that needs Xcode.
+# UNIVERSAL=1 builds for both Apple silicon and Intel.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-FLAGS=(-c release)
-if [ "${UNIVERSAL:-}" = 1 ]; then FLAGS+=(--arch arm64 --arch x86_64); fi
-swift build "${FLAGS[@]}"
-BIN="$(swift build "${FLAGS[@]}" --show-bin-path)/Kudzu"
+# One at a time and joined afterwards: Xcode 16 can't build both at once.
+ARCHS=("$(uname -m)")
+if [ "${UNIVERSAL:-}" = 1 ]; then ARCHS=(arm64 x86_64); fi
+BINS=()
+for ARCH in "${ARCHS[@]}"; do
+  swift build -c release --arch "$ARCH"
+  BINS+=("$(swift build -c release --arch "$ARCH" --show-bin-path)/Kudzu")
+done
 APP="build/Kudzu.app"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/Kudzu"
+lipo -create "${BINS[@]}" -output "$APP/Contents/MacOS/Kudzu"
 # Debug symbols hold the paths of the folder it was built in, which include
 # your user name. Leave them out, so they don't end up in a shared copy.
 strip -S -x "$APP/Contents/MacOS/Kudzu"

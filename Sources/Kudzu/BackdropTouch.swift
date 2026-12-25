@@ -83,7 +83,7 @@ extension Backdrop {
     /// The pointer moved across the ground.
     func brush(from a: CGPoint, to p: CGPoint) {
         guard effects.contains(.brush), !calm, let target = under(p) else { return }
-        let dx = p.x - a.x
+        let dx = Double(p.x - a.x)
         for l in props.map(\.1) + sprouts.map(\.1) where !l.isHidden && l.animation(forKey: "sway") == nil && l.touches(p) {
             sway(l, clamp(-dx * 0.012, -0.12, 0.12))
         }
@@ -153,13 +153,13 @@ extension Backdrop {
         for _ in 0..<Int.random(in: 3...5) {
             let x = Double.random(in: box.minX + box.width * 0.25...box.maxX - box.width * 0.25), top = Double.random(in: box.midY...box.maxY - 10), dx = Double.random(in: -30...30)
             let end = scene == .ocean ? top + 170 : surface(clamp(x + dx, 0, size.width)) + 5
-            fly(image, 20, seconds: scene == .ocean ? 2.4 : 1.5, (0...30).map { k in
+            fly(image, 20, seconds: scene == .ocean ? 2.4 : 1.5, (0...30).map { k -> CGPoint in
                 let q = Double(k) / 30
                 if scene == .ocean { return pt(x + sin(q * 9) * 8, top + (end - top) * q) }
                 // Down, one bounce, one smaller one.
-                let y = q < 0.4 ? 1 - pow(q / 0.4, 2) : 0
-                let hop = q < 0.4 ? 0 : q < 0.72 ? 20 * 4 * (q - 0.4) / 0.32 * (1 - (q - 0.4) / 0.32) : q < 0.9 ? 6 * 4 * (q - 0.72) / 0.18 * (1 - (q - 0.72) / 0.18) : 0
-                return pt(x + dx * min(1, q * 1.1), end + (top - end) * y + hop)
+                let y: Double = q < 0.4 ? 1 - pow(q / 0.4, 2) : 0
+                let up: Double = q < 0.4 ? 0 : q < 0.72 ? hop(q, from: 0.4, to: 0.72, high: 20) : q < 0.9 ? hop(q, from: 0.72, to: 0.9, high: 6) : 0
+                return pt(x + dx * min(1, q * 1.1), end + (top - end) * y + up)
             })
         }
         toss(from: pt(box.midX, box.midY + box.height * 0.2), count: 12, power: 1.1)

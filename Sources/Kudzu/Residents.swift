@@ -209,13 +209,14 @@ final class Residents {
     /// Something to eat drops from `p`. Whoever is nearest comes for it.
     func drop(from p: CGPoint) {
         guard let home, canEat, food.count < Self.most, let x = spans.map({ min($0.upperBound, max($0.lowerBound, p.x)) }).min(by: { abs($0 - p.x) < abs($1 - p.x) }) else { return }
-        let f = Food(x: x), l = f.layer, y = max(0, home.surface(x) - 14) - 2, high = max(40, p.y - y)
+        let f = Food(x: x), l = f.layer, y = max(0, home.surface(x) - 14) - 2, high: Double = max(40, p.y - y)
         l.contents = meal; l.anchorPoint = CGPoint(x: 0.5, y: 0); l.bounds = CGRect(x: 0, y: 0, width: 20, height: 20); l.position = pt(x, y); l.zPosition = 20
         let fall = CAKeyframeAnimation(keyPath: "position")
         fall.duration = 0.75
-        fall.values = (0...20).map { k in   // down, and one small bounce
-            let q = Double(k) / 20, up = q < 0.6 ? high * (1 - pow(q / 0.6, 2)) : 12 * 4 * (q - 0.6) / 0.4 * (1 - (q - 0.6) / 0.4)
-            return pt(p.x + (x - p.x) * min(1, q / 0.6), y + up)
+        fall.values = (0...20).map { k -> CGPoint in   // down, and one small bounce
+            let q = Double(k) / 20, down = min(1, q / 0.6)
+            let up: Double = q < 0.6 ? high * (1 - down * down) : hop(q, from: 0.6, to: 1, high: 12)
+            return pt(p.x + (x - p.x) * down, y + up)
         }
         l.add(fall, forKey: "fall")
         home.planted.addSublayer(l); food.append(f)
