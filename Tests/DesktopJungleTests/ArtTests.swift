@@ -353,6 +353,32 @@ final class ArtTests: XCTestCase {
         XCTAssertEqual(WindowTops.perches([window(4, 0, 0, 150, 300)]), [])
     }
 
+    func testAnimalsJumpOnlyToWindowsTheyCanReach() throws {
+        let a = Perch(window: 1, left: 100, right: 500, y: 400)
+        func lands(_ q: Perch, right: Bool = true) -> Double? { WindowTops.leaps(from: a, right: right, to: [a, q]).first?.x }
+        XCTAssertEqual(lands(Perch(window: 2, left: 600, right: 1000, y: 300)), 626)
+        XCTAssertEqual(lands(Perch(window: 2, left: 300, right: 1000, y: 500)), 524, "one that runs on underneath")
+        XCTAssertNil(lands(Perch(window: 2, left: 600, right: 1000, y: 100)), "too high")
+        XCTAssertNil(lands(Perch(window: 2, left: 900, right: 1300, y: 400)), "too far")
+        XCTAssertNil(lands(Perch(window: 2, left: 600, right: 700, y: 400)), "too narrow")
+        XCTAssertNil(lands(Perch(window: 2, left: 600, right: 1000, y: 300), right: false), "the other way")
+        XCTAssertNil(lands(a))
+        // And one that runs there, jumps, and is gone in the end.
+        let view = PerchView(screen: SecondScreen()), top = try XCTUnwrap(NSScreen.screens.first).frame.height
+        let p = Perch(window: 1, left: -1100, right: -870, y: top - 100), q = Perch(window: 2, left: -820, right: -590, y: top - 160)
+        view.show([(p, 0), (q, 0)], scene: .forest, style: .paper, shaken: [], moving: true)
+        let still = view.layer?.sublayers?.count
+        view.run(on: p, scene: .forest, style: .paper, hops: 1)
+        var leapt = false
+        let limit = Date().addingTimeInterval(12)
+        while view.isRunning, Date() < limit {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            if view.layer?.sublayers?.contains(where: { $0.zPosition == 3 }) == true { leapt = true }
+        }
+        XCTAssertTrue(leapt); XCTAssertFalse(view.isRunning)
+        XCTAssertEqual(view.layer?.sublayers?.count, still)
+    }
+
     func testThingsGatherSlowlyAndNeverRearrange() throws {
         let levels = [0, 10, 60, 120, 300].map { PerchKeeper.level(after: $0) }
         XCTAssertEqual(levels, levels.sorted()); XCTAssertEqual(levels.first, 0); XCTAssertEqual(levels.last, 1)

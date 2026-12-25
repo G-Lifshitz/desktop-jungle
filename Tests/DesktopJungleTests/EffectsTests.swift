@@ -96,7 +96,7 @@ final class EffectsTests: XCTestCase {
         XCTAssertEqual(Settings(store: store).effects, .all)
         store.set(false, forKey: "squirrels"); store.set(false, forKey: "windows"); store.set(true, forKey: "ground")
         let s = Settings(store: store)
-        XCTAssertEqual(Effects.all.subtracting(s.effects), [.peeks, .settle, .land, .run])
+        XCTAssertEqual(Effects.all.subtracting(s.effects), [.peeks, .settle, .land, .run, .hop])
         s.switches = Switches()
         XCTAssertEqual(Settings(store: store).effects, .all, "the new choice wins")
     }
