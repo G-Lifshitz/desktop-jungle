@@ -12,14 +12,13 @@ final class SettingsWindow: NSWindow {
         super.init(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         toolbarStyle = .preference
-        let tabs = NSTabViewController()
+        let tabs = Tabs()
         tabs.tabStyle = .toolbar
         for p in Page.allCases {
             let size = NSSize(width: 600, height: p.height)
             let host = NSHostingController(rootView: SettingsPage(settings: settings, page: p).frame(width: size.width, height: size.height))
             host.sizingOptions = []
             host.preferredContentSize = size
-            host.title = p.rawValue   // the window takes its title from the page
             let item = NSTabViewItem(viewController: host)
             item.label = p.rawValue
             item.image = NSImage(systemSymbolName: p.symbol, accessibilityDescription: nil)
@@ -28,7 +27,16 @@ final class SettingsWindow: NSWindow {
         tabs.selectedTabViewItemIndex = Page.allCases.firstIndex(of: page)!
         contentViewController = tabs
         setContentSize(NSSize(width: 600, height: page.height))
+        title = page.rawValue
         center()
+    }
+}
+
+/// The window is named after its page, as in other apps.
+private final class Tabs: NSTabViewController {
+    override func tabView(_ tabView: NSTabView, didSelect item: NSTabViewItem?) {
+        super.tabView(tabView, didSelect: item)
+        item.map { view.window?.title = $0.label }
     }
 }
 
@@ -167,7 +175,17 @@ struct SettingsPage: View {
         .accessibilityLabel(s.title).accessibilityAddTraits(picked ? .isSelected : [])
     }
 
+    /// Drawn once each, or every switch would redraw them all.
+    private static var pictures: [String: NSImage] = [:]
     private func picture(_ s: Scenery) -> NSImage {
+        let key = "\(s) \(settings.style)"
+        if let known = Self.pictures[key] { return known }
+        let new = draw(s)
+        Self.pictures[key] = new
+        return new
+    }
+
+    private func draw(_ s: Scenery) -> NSImage {
         let w = 172.0, h = 112.0, size = NSSize(width: w, height: h)
         func one(_ scene: Scene) -> NSImage? { BackdropPainter.preview(scene, style: settings.style, width: w, height: h, scale: 2).map { NSImage(cgImage: $0, size: size) } }
         guard s == .seasonal else { return one(s.scene()) ?? NSImage() }
