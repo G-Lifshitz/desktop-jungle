@@ -85,7 +85,7 @@ fireflies, the piles on your windows, all of it.
 
 ## Pick a style
 
-| | Dust → moss → jungle → bloom |
+| | Dust → moss → jungle, with a monkey → bloom |
 |---|---|
 | **Botanical** | <img src="assets/style-botanical.png" width="600" alt="Botanical style"> |
 | **Paper Cut** | <img src="assets/style-paper-cut.png" width="600" alt="Paper Cut style"> |
