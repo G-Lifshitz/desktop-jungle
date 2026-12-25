@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds Desktop Jungle and wraps it in a .app bundle (needed for the
+# Builds Kudzu and wraps it in a .app bundle (needed for the
 # permission prompts and for running as a menu bar-only app).
 # UNIVERSAL=1 builds for both Apple silicon and Intel; that needs Xcode.
 set -euo pipefail
@@ -9,7 +9,7 @@ FLAGS=(-c release)
 if [ "${UNIVERSAL:-}" = 1 ]; then FLAGS+=(--arch arm64 --arch x86_64); fi
 swift build "${FLAGS[@]}"
 BIN="$(swift build "${FLAGS[@]}" --show-bin-path)/Kudzu"
-APP="build/Desktop Jungle.app"
+APP="build/Kudzu.app"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"

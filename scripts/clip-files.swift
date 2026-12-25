@@ -1,4 +1,4 @@
-// Made-up desktop files for recording a clip of Desktop Jungle.
+// Made-up desktop files for recording a clip of Kudzu.
 //
 //   swift scripts/clip-files.swift start   turn Stacks off, add the files
 //   swift scripts/clip-files.swift reset   put the files back for another take
