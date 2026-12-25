@@ -34,10 +34,10 @@ final class WelcomeTests: XCTestCase {
         XCTAssertEqual(closed, 1)
     }
 
-    /// Set JUNGLE_WELCOME to a path to get a picture of the welcome window.
+    /// Set KUDZU_WELCOME to a path to get a picture of the welcome window.
     func testWelcomePicture() throws {
-        guard let path = ProcessInfo.processInfo.environment["JUNGLE_WELCOME"] else { throw XCTSkip("no JUNGLE_WELCOME") }
-        let env = ProcessInfo.processInfo.environment, ready = env["JUNGLE_WELCOME_NEW"] == nil
+        guard let path = ProcessInfo.processInfo.environment["KUDZU_WELCOME"] else { throw XCTSkip("no KUDZU_WELCOME") }
+        let env = ProcessInfo.processInfo.environment, ready = env["KUDZU_WELCOME_NEW"] == nil
         NSApplication.shared.applicationIconImage = NSImage(contentsOfFile: "Resources/AppIcon.icns")
         let model = WelcomeModel(folder: URL(fileURLWithPath: NSTemporaryDirectory()), isTrusted: { ready }, onAccessChange: {}, onPreview: { _ in })
         let window = WelcomeWindow(model: model) {}

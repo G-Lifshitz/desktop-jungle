@@ -3,7 +3,7 @@ import XCTest
 @testable import Kudzu
 
 final class FindTests: XCTestCase {
-    /// Set JUNGLE_FINDS to a path to get a picture of every rare find.
+    /// Set KUDZU_FINDS to a path to get a picture of every rare find.
     func testEveryFindHasAPicture() throws {
         for scene in Scene.allCases { XCTAssertEqual(Find.all(in: scene).count, 3, "\(scene)") }
         XCTAssertEqual(Set(Find.allCases.map(\.name)).count, Find.allCases.count)
@@ -14,7 +14,7 @@ final class FindTests: XCTestCase {
             XCTAssertTrue((0..<w).contains { solid($0, h - 6) }, "\(find) stands on the ground")
             XCTAssertFalse((0..<w).contains { solid($0, 0) } || (0..<h).contains { solid(0, $0) || solid(w - 1, $0) }, "\(find) \(style) isn't cut off")
         } }
-        guard let path = ProcessInfo.processInfo.environment["JUNGLE_FINDS"] else { throw XCTSkip("no JUNGLE_FINDS") }
+        guard let path = ProcessInfo.processInfo.environment["KUDZU_FINDS"] else { throw XCTSkip("no KUDZU_FINDS") }
         let out = try XCTUnwrap(Brush(width: 12 * 88, height: 8 * 80, scale: 1.5))
         out.fill(CGPath(rect: CGRect(x: 0, y: 0, width: 2000, height: 2000), transform: nil), .hex(0x7E97B5))
         for (row, style) in ArtStyle.allCases.enumerated() { for (i, find) in Find.allCases.enumerated() {
@@ -76,7 +76,7 @@ final class FindTests: XCTestCase {
     }
 
     func testTheJournalIsKept() throws {
-        let name = "app.desktopjungle.tests.journal", store = try XCTUnwrap(UserDefaults(suiteName: name))
+        let name = "app.kudzu.tests.journal", store = try XCTUnwrap(UserDefaults(suiteName: name))
         store.removePersistentDomain(forName: name)
         defer { store.removePersistentDomain(forName: name) }
         let day = Date(timeIntervalSince1970: 1_700_000_000), a = Journal(store: store)
@@ -87,10 +87,10 @@ final class FindTests: XCTestCase {
         XCTAssertLessThan(next.filter { $0 == .camel }.count, 80); XCTAssertEqual(Set(next).count, 3)
     }
 
-    /// Set JUNGLE_JOURNAL to a path to get a picture of the journal.
+    /// Set KUDZU_JOURNAL to a path to get a picture of the journal.
     func testJournalPicture() throws {
-        guard let path = ProcessInfo.processInfo.environment["JUNGLE_JOURNAL"] else { throw XCTSkip("no JUNGLE_JOURNAL") }
-        let name = "app.desktopjungle.tests.picture", store = try XCTUnwrap(UserDefaults(suiteName: name)), journal = Journal(), settings = Settings(store: store)
+        guard let path = ProcessInfo.processInfo.environment["KUDZU_JOURNAL"] else { throw XCTSkip("no KUDZU_JOURNAL") }
+        let name = "app.kudzu.tests.picture", store = try XCTUnwrap(UserDefaults(suiteName: name)), journal = Journal(), settings = Settings(store: store)
         defer { store.removePersistentDomain(forName: name) }
         for (i, f) in [Find.toucan, .idol, .fox, .blueMushroom, .deer, .camel, .octopus].enumerated() { journal.add(f, on: Date(timeIntervalSince1970: 1_790_000_000 + Double(i) * 200_000)) }
         let window = JournalWindow(journal: journal, settings: settings)

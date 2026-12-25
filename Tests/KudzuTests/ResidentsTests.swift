@@ -96,9 +96,9 @@ final class ResidentsTests: XCTestCase {
         XCTAssertEqual(b.planted.sublayers?.count, still)
     }
 
-    /// Set JUNGLE_RESIDENTS to a folder to get pictures of them at home.
+    /// Set KUDZU_RESIDENTS to a folder to get pictures of them at home.
     func testResidentPictures() throws {
-        guard let folder = ProcessInfo.processInfo.environment["JUNGLE_RESIDENTS"] else { throw XCTSkip("no JUNGLE_RESIDENTS") }
+        guard let folder = ProcessInfo.processInfo.environment["KUDZU_RESIDENTS"] else { throw XCTSkip("no KUDZU_RESIDENTS") }
         for style in ArtStyle.allCases {
             let w = 1000.0, h = 230.0, k = 1.4, all = Scene.allCases, ctx = CGContext(data: nil, width: Int(w * k) , height: Int(h * k) * all.count, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
             for (i, scene) in all.enumerated() {

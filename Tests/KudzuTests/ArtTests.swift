@@ -99,7 +99,7 @@ final class ArtTests: XCTestCase {
     }
 
     func testChoicesAreRemembered() throws {
-        let name = "app.desktopjungle.tests", store = try XCTUnwrap(UserDefaults(suiteName: name))
+        let name = "app.kudzu.tests", store = try XCTUnwrap(UserDefaults(suiteName: name))
         store.removePersistentDomain(forName: name)
         defer { store.removePersistentDomain(forName: name) }
         let first = Settings(store: store)
@@ -191,7 +191,7 @@ final class ArtTests: XCTestCase {
     }
 
     func testClickingPlantsAndPicks() throws {
-        let name = "app.desktopjungle.tests.garden", store = try XCTUnwrap(UserDefaults(suiteName: name))
+        let name = "app.kudzu.tests.garden", store = try XCTUnwrap(UserDefaults(suiteName: name))
         store.removePersistentDomain(forName: name)
         defer { store.removePersistentDomain(forName: name) }
         let b = ground(.forest, garden: Garden(store: store, display: "a"))
@@ -280,7 +280,7 @@ final class ArtTests: XCTestCase {
     }
 
     func testTwoDisplaysKeepTheirOwnPlants() throws {
-        let name = "app.desktopjungle.tests.garden", store = try XCTUnwrap(UserDefaults(suiteName: name))
+        let name = "app.kudzu.tests.garden", store = try XCTUnwrap(UserDefaults(suiteName: name))
         store.removePersistentDomain(forName: name)
         defer { store.removePersistentDomain(forName: name) }
         Garden(store: store, display: "1200x800")[.forest] = [.init(x: 0.5, down: 4, seed: 1)]   // an earlier version's
@@ -292,7 +292,7 @@ final class ArtTests: XCTestCase {
     }
 
     func testSettingsWindowIsNamedAfterItsPage() throws {
-        let name = "app.desktopjungle.tests.title", store = try XCTUnwrap(UserDefaults(suiteName: name))
+        let name = "app.kudzu.tests.title", store = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { store.removePersistentDomain(forName: name) }
         let window = SettingsWindow(settings: Settings(store: store), page: .scenery)
         XCTAssertEqual(window.title, "Scenery")
@@ -319,13 +319,13 @@ final class ArtTests: XCTestCase {
         view.clear(); XCTAssertEqual(layers(), 0)
     }
 
-    /// Set JUNGLE_SPROUTS to a path to get a picture of what can be planted and shaken loose.
+    /// Set KUDZU_SPROUTS to a path to get a picture of what can be planted and shaken loose.
     func testSproutPicture() throws {
         for style in ArtStyle.allCases { for scene in Scene.allCases {
             for seed in 1...12 { XCTAssertFalse(isEmpty(SproutPainter.sprout(scene, seed: UInt32(seed), style: style, scale: 1)), "\(scene) \(style) \(seed)") }
             XCTAssertFalse(isEmpty(SproutPainter.treat(scene, style: style, scale: 1)))
         } }
-        guard let path = ProcessInfo.processInfo.environment["JUNGLE_SPROUTS"] else { throw XCTSkip("no JUNGLE_SPROUTS") }
+        guard let path = ProcessInfo.processInfo.environment["KUDZU_SPROUTS"] else { throw XCTSkip("no KUDZU_SPROUTS") }
         let out = try XCTUnwrap(Brush(width: 1400, height: 80 * Double(Scene.allCases.count), scale: 1))
         out.fill(CGPath(rect: CGRect(x: 0, y: 0, width: 1400, height: 1000), transform: nil), .hex(0x6E86A6))
         for (row, scene) in Scene.allCases.enumerated() {
@@ -409,13 +409,13 @@ final class ArtTests: XCTestCase {
         }
     }
 
-    /// Set JUNGLE_POSES to a path to get a picture of every animal's poses.
+    /// Set KUDZU_POSES to a path to get a picture of every animal's poses.
     func testEveryAnimalMoves() throws {
         for style in ArtStyle.allCases { for scene in Scene.allCases {
             let all = PerchPainter.Pose.allCases.map { bytes(PerchPainter.runner(scene, $0, style: style, scale: 1)) }
             XCTAssertEqual(Set(all).count, all.count, "\(scene) \(style): every pose looks different")
         } }
-        guard let path = ProcessInfo.processInfo.environment["JUNGLE_POSES"] else { throw XCTSkip("no JUNGLE_POSES") }
+        guard let path = ProcessInfo.processInfo.environment["KUDZU_POSES"] else { throw XCTSkip("no KUDZU_POSES") }
         let scenes: [Scene] = [.jungle, .forest, .desert, .snow, .ocean, .spring], z = 1.5
         let out = try XCTUnwrap(Brush(width: 21 * 72 * z / 2 + 20, height: 6 * 60 * z * 2, scale: 1.2))
         out.fill(CGPath(rect: CGRect(x: 0, y: 0, width: 3000, height: 3000), transform: nil), .hex(0x6E86A6))
@@ -426,9 +426,9 @@ final class ArtTests: XCTestCase {
         try NSBitmapImageRep(cgImage: XCTUnwrap(out.image)).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
     }
 
-    /// Set JUNGLE_PERCH to a path to get a picture of what gathers on windows.
+    /// Set KUDZU_PERCH to a path to get a picture of what gathers on windows.
     func testPerchPicture() throws {
-        guard let path = ProcessInfo.processInfo.environment["JUNGLE_PERCH"] else { throw XCTSkip("no JUNGLE_PERCH") }
+        guard let path = ProcessInfo.processInfo.environment["KUDZU_PERCH"] else { throw XCTSkip("no KUDZU_PERCH") }
         let w = 760.0, row = 92.0, scenes = Scene.allCases, out = try XCTUnwrap(Brush(width: w * 2, height: row * Double(scenes.count) + 10, scale: 1))
         out.fill(CGPath(rect: CGRect(x: 0, y: 0, width: 2000, height: 2000), transform: nil), .hex(0x6E86A6))
         for (i, scene) in scenes.enumerated() {
@@ -444,9 +444,9 @@ final class ArtTests: XCTestCase {
         try NSBitmapImageRep(cgImage: XCTUnwrap(out.image)).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
     }
 
-    /// Set JUNGLE_SCENERY to a folder to get a picture of every scenery in every style.
+    /// Set KUDZU_SCENERY to a folder to get a picture of every scenery in every style.
     func testSceneryPictures() throws {
-        guard let folder = ProcessInfo.processInfo.environment["JUNGLE_SCENERY"] else { throw XCTSkip("no JUNGLE_SCENERY") }
+        guard let folder = ProcessInfo.processInfo.environment["KUDZU_SCENERY"] else { throw XCTSkip("no KUDZU_SCENERY") }
         let w = 1000.0, h = 360.0, k = 1.5
         let small = try XCTUnwrap(Brush(size: 64, scale: 2)); BackdropPainter.folder(small)
         let icon = try XCTUnwrap(small.image), shape = try XCTUnwrap(IconShape(icon))
@@ -476,10 +476,10 @@ final class ArtTests: XCTestCase {
         }
     }
 
-    /// Set JUNGLE_SETTINGS to a folder to get pictures of the settings window.
+    /// Set KUDZU_SETTINGS to a folder to get pictures of the settings window.
     func testSettingsPictures() throws {
-        guard let folder = ProcessInfo.processInfo.environment["JUNGLE_SETTINGS"] else { throw XCTSkip("no JUNGLE_SETTINGS") }
-        let name = "app.desktopjungle.tests.picture", store = try XCTUnwrap(UserDefaults(suiteName: name))
+        guard let folder = ProcessInfo.processInfo.environment["KUDZU_SETTINGS"] else { throw XCTSkip("no KUDZU_SETTINGS") }
+        let name = "app.kudzu.tests.picture", store = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { store.removePersistentDomain(forName: name) }
         for page in SettingsWindow.Page.allCases {
             let window = SettingsWindow(settings: Settings(store: store), page: page)
@@ -493,9 +493,9 @@ final class ArtTests: XCTestCase {
         }
     }
 
-    /// Set JUNGLE_SHEET to a path to get a picture of all the art, for looking at.
+    /// Set KUDZU_SHEET to a path to get a picture of all the art, for looking at.
     func testContactSheet() throws {
-        guard let path = ProcessInfo.processInfo.environment["JUNGLE_SHEET"] else { throw XCTSkip("no JUNGLE_SHEET") }
+        guard let path = ProcessInfo.processInfo.environment["KUDZU_SHEET"] else { throw XCTSkip("no KUDZU_SHEET") }
         let moments: [(Int, PlantPainter.Moment)] = [
             (14, .still), (46, .still), (120, .still), (120, .peek(t: 0.12)), (120, .peek(t: 0.5)),
             (120, .bloom(t: 0.25, squirrel: true)), (120, .bloom(t: 0.5, squirrel: false)),
@@ -522,9 +522,9 @@ final class ArtTests: XCTestCase {
         try NSBitmapImageRep(cgImage: ctx.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
     }
 
-    /// Set JUNGLE_ICON to a path to draw the app icon (see scripts/make-icon.sh).
+    /// Set KUDZU_ICON to a path to draw the app icon (see scripts/make-icon.sh).
     func testAppIcon() throws {
-        guard let path = ProcessInfo.processInfo.environment["JUNGLE_ICON"] else { throw XCTSkip("no JUNGLE_ICON") }
+        guard let path = ProcessInfo.processInfo.environment["KUDZU_ICON"] else { throw XCTSkip("no KUDZU_ICON") }
         let small = try XCTUnwrap(Brush(size: 64, scale: 2)); BackdropPainter.folder(small)
         let plant = Plant(seed: 44, shape: try XCTUnwrap(IconShape(try XCTUnwrap(small.image))))
 
@@ -540,10 +540,10 @@ final class ArtTests: XCTestCase {
         try NSBitmapImageRep(cgImage: XCTUnwrap(icon.image)).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
     }
 
-    /// Set JUNGLE_SOCIAL to a path to draw the picture shown when the repo is
+    /// Set KUDZU_SOCIAL to a path to draw the picture shown when the repo is
     /// shared (see scripts/make-icon.sh). GitHub wants 1280 x 640.
     func testSocialPreview() throws {
-        guard let path = ProcessInfo.processInfo.environment["JUNGLE_SOCIAL"] else { throw XCTSkip("no JUNGLE_SOCIAL") }
+        guard let path = ProcessInfo.processInfo.environment["KUDZU_SOCIAL"] else { throw XCTSkip("no KUDZU_SOCIAL") }
         let small = try XCTUnwrap(Brush(size: 64, scale: 2)); BackdropPainter.folder(small)
         let shape = try XCTUnwrap(IconShape(try XCTUnwrap(small.image)))
         let b = try XCTUnwrap(Brush(size: 1280, scale: 1))
@@ -579,10 +579,10 @@ final class ArtTests: XCTestCase {
         try NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
     }
 
-    /// Set JUNGLE_DESKTOP to a path to see this Mac's own desktop files, laid out
+    /// Set KUDZU_DESKTOP to a path to see this Mac's own desktop files, laid out
     /// in a grid, drawn through the real overlay.
     func testDesktopPicture() throws {
-        guard let path = ProcessInfo.processInfo.environment["JUNGLE_DESKTOP"] else { throw XCTSkip("no JUNGLE_DESKTOP") }
+        guard let path = ProcessInfo.processInfo.environment["KUDZU_DESKTOP"] else { throw XCTSkip("no KUDZU_DESKTOP") }
         let desktop = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)[0]
         let files = try FileManager.default.contentsOfDirectory(at: desktop, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
         let store = IconShapeStore {}

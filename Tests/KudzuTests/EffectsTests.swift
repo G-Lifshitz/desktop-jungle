@@ -90,7 +90,7 @@ final class EffectsTests: XCTestCase {
     }
 
     func testEarlierChoicesCarryOver() throws {
-        let name = "app.desktopjungle.tests.old", store = try XCTUnwrap(UserDefaults(suiteName: name))
+        let name = "app.kudzu.tests.old", store = try XCTUnwrap(UserDefaults(suiteName: name))
         store.removePersistentDomain(forName: name)
         defer { store.removePersistentDomain(forName: name) }
         XCTAssertEqual(Settings(store: store).effects, .all)

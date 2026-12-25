@@ -111,9 +111,9 @@ final class WorldTests: XCTestCase {
         }
     }
 
-    /// Set JUNGLE_WORLD to a folder to get pictures of the scenery in every state.
+    /// Set KUDZU_WORLD to a folder to get pictures of the scenery in every state.
     func testWorldPictures() throws {
-        guard let folder = ProcessInfo.processInfo.environment["JUNGLE_WORLD"] else { throw XCTSkip("no JUNGLE_WORLD") }
+        guard let folder = ProcessInfo.processInfo.environment["KUDZU_WORLD"] else { throw XCTSkip("no KUDZU_WORLD") }
         func save(_ name: String, _ list: [(Scene, World, ArtStyle)]) throws {
             let w = 1512.0, h = 900.0, k = 0.5, rows = (list.count + 1) / 2
             let ctx = CGContext(data: nil, width: Int(w * k) * 2, height: Int(h * k) * rows, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!

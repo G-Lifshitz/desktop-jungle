@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-JUNGLE_ICON="$TMP/icon.png" swift test --filter testAppIcon
+KUDZU_ICON="$TMP/icon.png" swift test --filter testAppIcon
 SET="$TMP/AppIcon.iconset"; mkdir "$SET"
 for s in 16 32 128 256 512; do
   sips -z $s $s "$TMP/icon.png" --out "$SET/icon_${s}x${s}.png" >/dev/null
@@ -12,4 +12,4 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$SET" -o Resources/AppIcon.icns
 cp "$SET/icon_256x256.png" assets/icon.png
-JUNGLE_SOCIAL="$PWD/assets/social-preview.png" swift test --filter testSocialPreview
+KUDZU_SOCIAL="$PWD/assets/social-preview.png" swift test --filter testSocialPreview
