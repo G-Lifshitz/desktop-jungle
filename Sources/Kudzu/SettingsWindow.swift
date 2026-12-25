@@ -113,6 +113,7 @@ struct SettingsPage: View {
     @ViewBuilder private var reactions: some View {
         Section("Time of day") {
             row(.light, "Day and night", "The scenery follows the clock.")
+            row(.sunset, "Glow at sunrise and sunset")
             row(.darkness, "Darken the desktop at night", "Also dims your icons a little.")
             row(.moon, "Moon and stars")
         }

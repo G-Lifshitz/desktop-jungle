@@ -18,7 +18,8 @@ extension Backdrop {
 
     /// Everything that stays put. Called once.
     func dressForWorld() {
-        if effects.contains(.darkness) || world.light == .day, let colors = WorldPainter.sky(world, scene) {
+        let wanted: Effect = world.light == .night ? .darkness : world.light == .day ? .hills : .sunset
+        if effects.contains(wanted), let colors = WorldPainter.sky(world, scene) {
             let g = CAGradientLayer()
             g.colors = colors; g.startPoint = pt(0.5, 0); g.endPoint = pt(0.5, 1)
             g.frame = CGRect(x: 0, y: 0, width: size.width, height: size.height * (isNight ? 1 : 0.6))

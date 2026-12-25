@@ -14,7 +14,10 @@ final class Settings: ObservableObject {
         scenery = Scenery(rawValue: store.string(forKey: "scenery") ?? "") ?? .jungle
         style = ArtStyle(rawValue: store.string(forKey: "artStyle") ?? "") ?? .botanical
         if let off = store.stringArray(forKey: "effectsOff") {
-            switches = Switches(off: Set(off))
+            var all = Set(off)
+            // The glow at sunset used to go with this one.
+            if all.contains(Effect.darkness.rawValue), !store.bool(forKey: "knowsSunset") { all.insert(Effect.sunset.rawValue) }
+            switches = Switches(off: all)
         } else {
             // Earlier versions had a few broad switches.
             var old = Switches()
@@ -25,6 +28,7 @@ final class Settings: ObservableObject {
             if wasOff("world") { Effects.world.forEach { old[$0] = false } }
             switches = old
         }
+        store.set(true, forKey: "knowsSunset")
     }
 
     private func save(_ value: Any, _ key: String) { store.set(value, forKey: key); onChange() }

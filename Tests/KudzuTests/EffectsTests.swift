@@ -34,7 +34,7 @@ final class EffectsTests: XCTestCase {
 
     func testEverythingOffDrawsNothing() throws {
         for scene in Scene.allCases {
-            for light in [World.Light.day, .night] {
+            for light in World.Light.allCases {
                 let b = backdrop(scene, World(light: light, thirsty: false, hot: light == .day, crowded: true, webs: 3), [])
                 b.setMoving(true)
                 XCTAssertFalse(try pixels(b).contains { $0 != 0 }, "\(scene) \(light)")
@@ -49,7 +49,7 @@ final class EffectsTests: XCTestCase {
         let night = World(light: .night)
         let still: [(Effect, Scene, World)] = [
             (.hills, .forest, World()), (.props, .forest, World()), (.residents, .forest, World()), (.toppings, .snow, World()), (.volcano, .jungle, World()), (.plant, .forest, World()),
-            (.light, .forest, night), (.darkness, .forest, night), (.moon, .forest, night), (.owl, .forest, night), (.sleeper, .forest, night), (.glow, .forest, night),
+            (.light, .forest, night), (.sunset, .forest, World(light: .dusk)), (.sunset, .ocean, World(light: .dawn)), (.darkness, .forest, night), (.moon, .forest, night), (.owl, .forest, night), (.sleeper, .forest, night), (.glow, .forest, night),
             (.battery, .forest, World(thirsty: true)), (.heat, .snow, World(hot: true)), (.disk, .forest, World(crowded: true)), (.webs, .forest, World(webs: 3))]
         for (e, scene, world) in still {
             XCTAssertNotEqual(try pixels(backdrop(scene, world, .all)), try pixels(backdrop(scene, world, Effects.all.subtracting([e]))), "\(e)")
@@ -76,10 +76,20 @@ final class EffectsTests: XCTestCase {
         var s = Switches()
         XCTAssertEqual(s.effects, .all)
         s[.light] = false
-        XCTAssertEqual(Effects.all.subtracting(s.effects), [.light, .darkness, .moon, .owl, .sleeper, .glow, .fireflies])
+        XCTAssertEqual(Effects.all.subtracting(s.effects), [.light, .sunset, .darkness, .moon, .owl, .sleeper, .glow, .fireflies])
         XCTAssertEqual(s.missing(.moon), .light)
         s[.light] = true
         XCTAssertEqual(s.effects, .all, "and brings it back")
+    }
+
+    func testTheSkyGoesWithTheGround() {
+        func skies(_ light: World.Light, _ effects: Effects) -> Int { (backdrop(.jungle, World(light: light), effects).back.sublayers ?? []).filter { $0 is CAGradientLayer }.count }
+        var s = Switches()
+        for light in [World.Light.dawn, .dusk, .night] { XCTAssertEqual(skies(light, s.effects), 1) }
+        s[.hills] = false
+        for light in World.Light.allCases { XCTAssertEqual(skies(light, s.effects), 0, "\(light)") }
+        s[.hills] = true; s[.sunset] = false
+        XCTAssertEqual(skies(.dusk, s.effects), 0); XCTAssertEqual(skies(.night, s.effects), 1)
     }
 
     /// Settings lists exactly what a scenery has.
@@ -106,6 +116,10 @@ final class EffectsTests: XCTestCase {
         store.set(false, forKey: "squirrels"); store.set(false, forKey: "windows"); store.set(true, forKey: "ground")
         let s = Settings(store: store)
         XCTAssertEqual(Effects.all.subtracting(s.effects), [.peeks, .settle, .land, .run, .hop])
+        s.switches = Switches(off: ["darkness"])
+        XCTAssertFalse(Settings(store: store).effects.contains(.darkness)); XCTAssertTrue(Settings(store: store).effects.contains(.sunset), "chosen since it has its own switch")
+        store.removeObject(forKey: "knowsSunset")
+        XCTAssertFalse(Settings(store: store).effects.contains(.sunset), "it used to be the same switch")
         s.switches = Switches()
         XCTAssertEqual(Settings(store: store).effects, .all, "the new choice wins")
     }

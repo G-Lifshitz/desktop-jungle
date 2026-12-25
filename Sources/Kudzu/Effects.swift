@@ -7,18 +7,18 @@ enum Effect: String, CaseIterable {
     case hills, props, toppings, volcano, drift, fireflies, butterflies, fish, roller, residents
     case plant, shake, brush, finds, feed
     case settle, land, run, hop
-    case light, darkness, moon, owl, sleeper, glow, battery, heat, disk, party, webs
+    case light, sunset, darkness, moon, owl, sleeper, glow, battery, heat, disk, party, webs
 
     /// What has to be on for this one to make sense.
     var needs: [Effect] {
         switch self {
         case .bloom, .peeks: return [.growth]
         case .props, .volcano, .roller, .residents, .plant, .shake, .brush, .finds, .disk, .party: return [.hills]
-        case .fireflies, .darkness, .moon: return [.light]
+        case .fireflies, .moon: return [.light]
         case .feed: return [.residents]
         case .hop: return [.run]
         case .owl: return [.light, .props]
-        case .sleeper, .glow: return [.light, .hills]
+        case .sunset, .darkness, .sleeper, .glow: return [.light, .hills]
         default: return []
         }
     }
