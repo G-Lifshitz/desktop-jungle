@@ -1,25 +1,27 @@
 import AppKit
 
 /// Lies over everything on one display, click-through, and draws only along the top
-/// edges of windows. It's above the menu bar, or a full-size window would have no room.
+/// edges of windows. It ends below the menu bar, so nothing ever covers a menu.
 final class PerchWindow: NSWindow {
     let perchView: PerchView
 
     init(screen: NSScreen) {
         perchView = PerchView(screen: screen)
-        super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        super.init(contentRect: perchView.area, styleMask: .borderless, backing: .buffered, defer: false)
         isOpaque = false; backgroundColor = .clear; hasShadow = false
         ignoresMouseEvents = true; isReleasedWhenClosed = false
         level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle, .fullScreenNone]
-        setFrame(screen.frame, display: false)
+        setFrame(perchView.area, display: false)
         contentView = perchView
     }
 }
 
 final class PerchView: NSView {
     private struct Strip { let layer: CALayer; var level: Double }
-    private let screenFrame: CGRect, mainHeight: Double, pixelsPerPoint: Double
+    /// The display without its menu bar. Global, bottom-left origin.
+    let area: CGRect
+    private let mainHeight: Double, pixelsPerPoint: Double
     private var strips: [Perch: Strip] = [:]
     private var falling: [Perch: CALayer] = [:]
     private var runner: (perch: Perch, layer: CALayer)?
@@ -27,23 +29,23 @@ final class PerchView: NSView {
     var isRunning: Bool { runner != nil }
 
     init(screen: NSScreen) {
-        screenFrame = screen.frame
+        area = CGRect(x: screen.frame.minX, y: screen.frame.minY, width: screen.frame.width, height: screen.visibleFrame.maxY - screen.frame.minY)
         mainHeight = Double(NSScreen.screens.first?.frame.height ?? screen.frame.height)
         pixelsPerPoint = screen.backingScaleFactor
-        super.init(frame: CGRect(origin: .zero, size: screen.frame.size))
+        super.init(frame: CGRect(origin: .zero, size: area.size))
         wantsLayer = true
     }
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// The part of an edge that's on this display.
+    /// The part of an edge that's on this display. Not one right under the menu bar: there's no room on it.
     private func here(_ p: Perch) -> Perch? {
-        let top = mainHeight - screenFrame.maxY
-        guard p.y >= top - 1, p.y < top + screenFrame.height - 20 else { return nil }
-        let l = max(p.left, screenFrame.minX), r = min(p.right, screenFrame.maxX)
+        let top = mainHeight - area.maxY
+        guard p.y >= top + PerchPainter.above, p.y < top + area.height - 20 else { return nil }
+        let l = max(p.left, area.minX), r = min(p.right, area.maxX)
         return r - l >= WindowTops.shortest ? Perch(window: p.window, left: l, right: r, y: p.y) : nil
     }
 
-    private func local(_ p: Perch) -> CGPoint { pt(p.left - screenFrame.minX, mainHeight - p.y - screenFrame.minY) }
+    private func local(_ p: Perch) -> CGPoint { pt(p.left - area.minX, mainHeight - p.y - area.minY) }
 
     /// `level` is how much has gathered on each edge. Whatever was on an edge that
     /// moved away falls off if `shaken` says so.
@@ -195,7 +197,7 @@ final class PerchView: NSView {
     private func leap(from p: Perch, to: (perch: Perch, x: Double), right: Bool, scene: Scene, style: ArtStyle, hops: Int) {
         guard strips[to.perch] != nil else { return }
         let zoom = 0.85, w = PerchPainter.runnerSize.width * zoom, h = PerchPainter.runnerSize.height * zoom, l = CALayer()
-        let a = pt((right ? p.right - 26 : p.left + 26) - screenFrame.minX, local(p).y), z = pt(to.x - screenFrame.minX, local(to.perch).y)
+        let a = pt((right ? p.right - 26 : p.left + 26) - area.minX, local(p).y), z = pt(to.x - area.minX, local(to.perch).y)
         // High enough to clear the edge it's going to.
         let high = 34 + abs(z.y - a.y) * 0.5, long = 0.42 + hypot(z.x - a.x, z.y - a.y) / 900
         l.contents = PerchPainter.runner(scene, .run, style: style, scale: zoom * pixelsPerPoint); l.bounds = CGRect(x: 0, y: 0, width: w, height: h); l.position = pt(-200, -200); l.zPosition = 3

@@ -319,6 +319,18 @@ final class ArtTests: XCTestCase {
         view.clear(); XCTAssertEqual(layers(), 0)
     }
 
+    func testNothingCoversTheMenuBar() throws {
+        let screen = SecondScreen(), window = PerchWindow(screen: screen), view = window.perchView, top = try XCTUnwrap(NSScreen.screens.first).frame.height
+        XCTAssertEqual(window.frame, screen.visibleFrame)
+        func layers(_ below: Double) -> Int {
+            view.clear()
+            // Finder's coordinates count down from the top of the main display.
+            view.show([(Perch(window: 1, left: -1100, right: -500, y: top - screen.visibleFrame.maxY + below), 1)], scene: .snow, style: .botanical, shaken: [], moving: true)
+            return view.layer?.sublayers?.count ?? 0
+        }
+        XCTAssertEqual(layers(0), 0, "a maximised window"); XCTAssertEqual(layers(12), 0); XCTAssertEqual(layers(60), 2)
+    }
+
     /// Set KUDZU_SPROUTS to a path to get a picture of what can be planted and shaken loose.
     func testSproutPicture() throws {
         for style in ArtStyle.allCases { for scene in Scene.allCases {
