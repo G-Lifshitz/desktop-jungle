@@ -1,12 +1,13 @@
 <div align="center">
 
-<img src="assets/icon.png" width="128" height="128" alt="Desktop Jungle icon: a squirrel on an overgrown folder">
+<img src="assets/icon.png" width="128" height="128" alt="Kudzu icon: a blue folder sinking into vines">
 
-# Desktop Jungle
+# Kudzu
 
 **The files you ignore get overgrown.**
 
-A tiny Mac menu bar app that lets nature reclaim your messy desktop.
+A tiny Mac menu bar app that lets nature reclaim your messy desktop. Named after the vine
+that swallows whatever is left standing.
 
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-2f9c6b) ![Swift 6](https://img.shields.io/badge/Swift-6-e0924e) [![MIT license](https://img.shields.io/badge/license-MIT-7d7596)](LICENSE)
 
@@ -94,13 +95,16 @@ fireflies, the piles on your windows, all of it.
 
 You need macOS 13 or later, on Apple silicon or Intel.
 
-1. **[Download Desktop Jungle](https://github.com/G-Lifshitz/desktop-jungle/releases/latest)**
+1. **[Download the latest release](https://github.com/G-Lifshitz/kudzu/releases/latest)**
    (the `.dmg` file), open it and drag the app into Applications.
 2. Open the app. macOS will block it, because it isn't notarized by Apple.
 3. Open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**.
    You only do this once.
 
 Look for 🌿 in the menu bar.
+
+> Version 0.1.0 is from before the new name, so it's called Desktop Jungle, and it only has
+> the jungle. For everything described here, build it yourself for now.
 
 <details>
 <summary><b>Or build it yourself</b></summary>
@@ -111,8 +115,8 @@ This skips the macOS warning. You need Xcode or its command line tools
 (`xcode-select --install`) with Swift 6.
 
 ```sh
-git clone https://github.com/G-Lifshitz/desktop-jungle.git
-cd desktop-jungle
+git clone https://github.com/G-Lifshitz/kudzu.git
+cd kudzu
 ./scripts/install.sh
 ```
 
@@ -189,22 +193,22 @@ All of them are under **Preview** in the 🌿 menu.
 <br>
 
 ```sh
-./scripts/build-app.sh   # makes build/Desktop Jungle.app
+./scripts/build-app.sh   # makes build/Kudzu.app
 swift test
-./scripts/make-icon.sh   # redraws the app icon and preview picture
+./scripts/make-icon.sh   # makes the app icon and preview picture from design/icon.png
 ./scripts/make-dmg.sh    # makes a disk image for Apple silicon and Intel
 ```
 
 Log what the app sees, and speed things up for testing (`-restless YES` keeps the animals busy, `-findSeconds 10` brings rare finds):
 
 ```sh
-open --stdout /tmp/jungle.txt "build/Desktop Jungle.app" --args --debug -pretendOld YES -squirrelSeconds 10 -settleSeconds 5 -scenery ocean
+open --stdout /tmp/kudzu.txt "build/Kudzu.app" --args --debug -pretendOld YES -squirrelSeconds 10 -settleSeconds 5 -scenery ocean
 ```
 
 Get a picture of all the art without running the app:
 
 ```sh
-JUNGLE_SHEET=/tmp/sheet.png swift test --filter testContactSheet
+KUDZU_SHEET=/tmp/sheet.png swift test --filter testContactSheet
 ```
 
 Fill the Desktop with made-up overgrown files for a screenshot or clip, then take
