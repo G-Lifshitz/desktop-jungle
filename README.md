@@ -56,6 +56,12 @@ overgrown in its own way.
 What you plant stays until you pick it, or
 right-click the ground and choose **Remove All Plants**.
 
+## Find the rare ones
+
+Now and then something rare turns up on the ground and twinkles for a minute or two. Click it
+to add it to your **Journal**, in the 🌿 menu, with the date you found it. Every scenery has
+three of its own, 24 in all. The Journal shows only the outlines of the ones you're missing.
+
 ## Your Mac changes the world
 
 | When | The scenery |
@@ -166,6 +172,8 @@ All of them are under **Preview** in the 🌿 menu.
   there. With clicking switched off, it never does. Icons, their names and the rest of the desktop always belong to Finder.
 - **Windows**: macOS tells any app where windows are without a permission. The app looks
   twice a second, and never sees what's in them or what they're called.
+- **Rare finds** come every half hour or so, only where no window covers the ground, and more
+  often ones you haven't got. The journal is kept in the app's own preferences.
 - **The state of the Mac** needs no permission. macOS announces most changes, and one check
   every 30 seconds covers the rest. Dawn and dusk go by the date and clock, so they're
   approximate, and the app never asks where you are.
@@ -185,7 +193,7 @@ swift test
 ./scripts/make-dmg.sh    # makes a disk image for Apple silicon and Intel
 ```
 
-Log what the app sees, and speed things up for testing (`-restless YES` keeps the animals busy):
+Log what the app sees, and speed things up for testing (`-restless YES` keeps the animals busy, `-findSeconds 10` brings rare finds):
 
 ```sh
 open --stdout /tmp/jungle.txt "build/Desktop Jungle.app" --args --debug -pretendOld YES -squirrelSeconds 10 -settleSeconds 5 -scenery ocean
