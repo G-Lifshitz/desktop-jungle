@@ -24,6 +24,7 @@ final class PerchView: NSView {
     private var falling: [Perch: CALayer] = [:]
     private var runner: (perch: Perch, layer: CALayer)?
     private var look: (Scene, ArtStyle)?
+    var isRunning: Bool { runner != nil }
 
     init(screen: NSScreen) {
         screenFrame = screen.frame
@@ -133,17 +134,27 @@ final class PerchView: NSView {
     /// The widest edge someone could run along here, if any.
     var track: Perch? { strips.keys.filter { $0.width >= 220 }.randomElement() }
 
-    /// Climbs up from behind the window, runs, stops to look round, runs on and ducks away.
-    func run(on p: Perch, scene: Scene, style: ArtStyle) {
+    /// Climbs up from behind the window, runs, stops to look round, runs on and ducks
+    /// away, or jumps to the next window if it may, `hops` times at most. `from` is
+    /// where it has just landed and which way it's going.
+    func run(on p: Perch, scene: Scene, style: ArtStyle, hops: Int = 0, from: (x: Double, right: Bool)? = nil) {
         guard runner == nil, strips[p] != nil else { return }
+        let ways: [Bool] = [true, false].shuffled().filter { hops > 0 && (from == nil || from?.right == $0) }
+        let near = Array(strips.keys)
+        var leap: (right: Bool, to: (perch: Perch, x: Double))?
+        for way in ways where leap == nil { leap = WindowTops.leaps(from: p, right: way, to: near).first.map { (way, $0) } }
         let o = local(p), zoom = 0.85, w = PerchPainter.runnerSize.width * zoom, h = PerchPainter.runnerSize.height * zoom
         let (speed, hop, stride, much) = PerchPainter.gait(scene)
-        let right = Bool.random(), inset = 26.0, length = p.width - inset * 2, stop = length * .random(in: 0.35...0.65)
-        let climb = 0.3, pause = 1.9, legs = length / speed, total = climb * 2 + legs + pause
+        let right: Bool = from?.right ?? leap?.right ?? Bool.random(), inset = 26.0
+        // How far along it starts, counted from the end it runs from.
+        let start: Double = from.map { right ? $0.x - p.left : p.right - $0.x } ?? inset
+        let length = max(1, p.width - inset - start), stop = length * .random(in: 0.35...0.65)
+        let climb = from == nil ? 0.3 : 0.0, duck = leap == nil ? 0.3 : 0.0, pause = length > 120 ? 1.9 : 0.0
+        let legs = length / speed, total = climb + duck + legs + pause
         /// How far along and how high above the edge at a moment.
         func place(_ t: Double) -> (Double, Double, Bool) {
             if t < climb { return (0, -h * (1 - easeOut(t / climb)), false) }
-            if t > total - climb { return (length, -h * easeOut((t - total + climb) / climb), false) }
+            if duck > 0, t > total - duck { return (length, -h * easeOut((t - total + duck) / duck), false) }
             var q = (t - climb) * speed, still = false
             if q > stop { still = t - climb < stop / speed + pause; q = still ? stop : q - pause * speed }
             return (q, still ? 0 : hop * abs(sin(q / stride * .pi)), !still)
@@ -156,7 +167,7 @@ final class PerchView: NSView {
         animal.position = pt(-200, -200)
         if right { animal.transform = CATransform3DMakeScale(-1, 1, 1) }
         let move = CAKeyframeAnimation(keyPath: "position")
-        move.values = steps.map { x, y, _ in pt(right ? inset + x : p.width - inset - x, h / 2 - 4 * zoom + y) }
+        move.values = steps.map { x, y, _ in pt(right ? start + x : p.width - start - x, h / 2 - 4 * zoom + y) }
         let looks = Dictionary(uniqueKeysWithValues: PerchPainter.Pose.allCases.map { ($0, PerchPainter.runner(scene, $0, style: style, scale: zoom * pixelsPerPoint)) })
         let pose = CAKeyframeAnimation(keyPath: "contents")
         pose.values = steps.enumerated().compactMap { i, s in
@@ -174,7 +185,31 @@ final class PerchView: NSView {
         runner = (p, box)
         DispatchQueue.main.asyncAfter(deadline: .now() + total) { [weak self] in
             box.removeFromSuperlayer()
-            if self?.runner?.layer === box { self?.runner = nil }
+            guard let self, self.runner?.layer === box else { return }
+            self.runner = nil
+            if let leap { self.leap(from: p, to: leap.to, right: right, scene: scene, style: style, hops: hops - 1) }
+        }
+    }
+
+    /// Through the air to another window, if it's still there.
+    private func leap(from p: Perch, to: (perch: Perch, x: Double), right: Bool, scene: Scene, style: ArtStyle, hops: Int) {
+        guard strips[to.perch] != nil else { return }
+        let zoom = 0.85, w = PerchPainter.runnerSize.width * zoom, h = PerchPainter.runnerSize.height * zoom, l = CALayer()
+        let a = pt((right ? p.right - 26 : p.left + 26) - screenFrame.minX, local(p).y), z = pt(to.x - screenFrame.minX, local(to.perch).y)
+        // High enough to clear the edge it's going to.
+        let high = 34 + abs(z.y - a.y) * 0.5, long = 0.42 + hypot(z.x - a.x, z.y - a.y) / 900
+        l.contents = PerchPainter.runner(scene, .run, style: style, scale: zoom * pixelsPerPoint); l.bounds = CGRect(x: 0, y: 0, width: w, height: h); l.position = pt(-200, -200); l.zPosition = 3
+        if right { l.transform = CATransform3DMakeScale(-1, 1, 1) }
+        let move = CAKeyframeAnimation(keyPath: "position")
+        move.values = (0...24).map { let q = Double($0) / 24; return pt(a.x + (z.x - a.x) * q, a.y + (z.y - a.y) * q + high * 4 * q * (1 - q) + h / 2 - 4 * zoom) }
+        move.duration = long
+        l.add(move, forKey: "leap"); layer?.addSublayer(l)
+        runner = (to.perch, l)
+        DispatchQueue.main.asyncAfter(deadline: .now() + long) { [weak self] in
+            l.removeFromSuperlayer()
+            guard let self, self.runner?.layer === l else { return }
+            self.runner = nil
+            self.run(on: to.perch, scene: scene, style: style, hops: hops, from: (to.x, right))
         }
     }
 }
@@ -257,7 +292,7 @@ final class PerchKeeper {
     /// Sends the visitor along a window. False if there's nowhere to run.
     func run() -> Bool {
         guard let look, look.effects.contains(.run), canMove, let place = windows.compactMap({ w in w.perchView.track.map { (w.perchView, $0) } }).randomElement() else { return false }
-        place.0.run(on: place.1, scene: look.scene, style: look.style)
+        place.0.run(on: place.1, scene: look.scene, style: look.style, hops: look.effects.contains(.hop) ? 3 : 0)
         return true
     }
 }

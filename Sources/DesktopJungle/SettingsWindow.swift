@@ -5,7 +5,7 @@ final class SettingsWindow: NSWindow {
     enum Page: String, CaseIterable {
         case general = "General", scenery = "Scenery", interaction = "Interaction", reactions = "Reactions"
         var symbol: String { [.general: "gearshape", .scenery: "photo", .interaction: "cursorarrow.click", .reactions: "moon.stars"][self]! }
-        var height: Double { [.general: 350, .scenery: 660, .interaction: 575, .reactions: 535][self]! }
+        var height: Double { [.general: 350, .scenery: 660, .interaction: 625, .reactions: 535][self]! }
     }
 
     init(settings: Settings, page: Page = .general) {
@@ -106,6 +106,7 @@ struct SettingsPage: View {
             row(.settle, "Snow and leaves pile up", "On top of windows that stay still.")
             row(.land, "Snow and leaves fall", "Just above each window.")
             row(.run, "Animals run along the top")
+            row(.hop, "Animals jump between windows", "When another window is close enough.")
         }
     }
 
@@ -142,6 +143,7 @@ struct SettingsPage: View {
     private func hint(_ e: Effect) -> String {
         let scene = settings.scenery.scene()
         switch e {
+        case .run: return "Turn on “Animals run along the top” first."
         case .growth: return "Turn on “Grow plants on old files” first."
         case .light: return page == .reactions ? "Turn on “Day and night” first." : "Turn on “Day and night” in Reactions first."
         default: return "Turn on “\(e.name(in: scene) ?? "")”\(page == .scenery ? "" : " in Scenery") first."

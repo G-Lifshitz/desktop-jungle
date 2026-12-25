@@ -6,7 +6,7 @@ enum Effect: String, CaseIterable {
     case growth, bloom, peeks
     case hills, props, toppings, volcano, drift, fireflies, butterflies, fish, roller, residents
     case plant, shake, brush, finds, feed
-    case settle, land, run
+    case settle, land, run, hop
     case light, darkness, moon, owl, sleeper, glow, battery, heat, disk, party, webs
 
     /// What has to be on for this one to make sense.
@@ -16,6 +16,7 @@ enum Effect: String, CaseIterable {
         case .props, .volcano, .roller, .residents, .plant, .shake, .brush, .finds, .disk, .party: return [.hills]
         case .fireflies, .darkness, .moon: return [.light]
         case .feed: return [.residents]
+        case .hop: return [.run]
         case .owl: return [.light, .props]
         case .sleeper, .glow: return [.light, .hills]
         default: return []
@@ -64,7 +65,7 @@ extension Effects {
     static let ground: Effects = [.plant, .shake, .brush]
     /// What the overlay has to know the pointer for.
     static let pointer = ground.union([.residents, .finds])
-    static let windows: Effects = [.settle, .land, .run]
+    static let windows: Effects = [.settle, .land, .run, .hop]
     /// The ones that depend on the time or how the Mac is doing.
     static let world: Effects = [.light, .battery, .heat, .disk, .party, .webs]
 }
