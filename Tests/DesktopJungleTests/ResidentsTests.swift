@@ -3,8 +3,8 @@ import XCTest
 @testable import DesktopJungle
 
 final class ResidentsTests: XCTestCase {
-    override func setUp() { UserDefaults.standard.set(true, forKey: "restless") }
-    override func tearDown() { UserDefaults.standard.removeObject(forKey: "restless") }
+    override func setUp() { Residents.restless = true }
+    override func tearDown() { Residents.restless = false }
 
     private func backdrop(_ scene: Scene, _ world: World = World(), _ style: ArtStyle = .botanical, icons: [CGRect] = [], effects: Effects = .all) -> Backdrop {
         let b = Backdrop(scene, style, size: CGSize(width: 1512, height: 900), floor: 60, pixelsPerPoint: 1, world: world, effects: effects)
@@ -65,6 +65,24 @@ final class ResidentsTests: XCTestCase {
         if act == .rest { r.notice(pt(one.x + (before ? -120 : 120), one.layer.position.y + 20)); XCTAssertEqual(one.right, before, "seen enough") }
     }
 
+    func testTheyComeAndEat() throws {
+        let b = backdrop(.jungle), r = try XCTUnwrap(b.residents), still = b.planted.sublayers?.count
+        r.drop(from: pt(700, 200)); XCTAssertEqual(r.food.count, 0, "nobody's moving")
+        b.setMoving(true)
+        for x in [560.0, 640, 1500] { r.drop(from: pt(x, 200)) }
+        XCTAssertEqual(r.food.count, 3)
+        for f in r.food { XCTAssertTrue(r.spans.contains { $0.contains(f.x) }) }
+        b.setMoving(false); b.setMoving(true)   // interrupted, and none of it forgotten
+        let limit = Date().addingTimeInterval(20)
+        while !r.food.isEmpty, Date() < limit { wait(0.2) }
+        XCTAssertEqual(r.food.count, 0); XCTAssertEqual(b.planted.sublayers?.count, still)
+        for _ in 0..<20 { r.drop(from: pt(700, 200)) }
+        XCTAssertEqual(r.food.count, Residents.most)
+        let off = backdrop(.jungle, effects: Effects.all.subtracting([.feed])); off.setMoving(true)
+        XCTAssertFalse(try XCTUnwrap(off.residents).canEat)
+        XCTAssertFalse(try XCTUnwrap(backdrop(.jungle, World(light: .night)).residents).canEat, "asleep")
+    }
+
     func testOneThatWasWokenGoesBackToSleep() throws {
         let b = backdrop(.desert, World(light: .night)), r = try XCTUnwrap(b.residents)
         XCTAssertEqual(r.list.count, 0)
@@ -86,6 +104,7 @@ final class ResidentsTests: XCTestCase {
             for (i, scene) in all.enumerated() {
                 let b = Backdrop(scene, style, size: CGSize(width: w, height: h), floor: 14, pixelsPerPoint: 2)
                 b.show([]) { $0 }
+                b.setMoving(true); for x in [450.0, 480, 650] { b.residents?.drop(from: pt(x, 100)) }; b.setMoving(false)
                 ctx.saveGState(); ctx.translateBy(x: 0, y: Double(all.count - 1 - i) * h * k); ctx.scaleBy(x: k, y: k)
                 ctx.clip(to: CGRect(x: 0, y: 0, width: w, height: h)); ctx.setFillColor(.hex(0x7E97B5)); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
                 b.back.render(in: ctx); b.front.render(in: ctx)
